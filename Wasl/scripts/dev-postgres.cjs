@@ -16,7 +16,7 @@ const roles = {
   ASSESSMENT_STAFF_DATABASE_URL: ['wasl_assessment_staff', 'WASL_DEV_ASSESSMENT_STAFF_PASSWORD'],
 };
 
-function readEnvironment() {
+function readEnvironment(mode) {
   let source;
   try { source = readFileSync(envFile, 'utf8'); }
   catch { throw new Error('Create .env.postgres.local from .env.postgres.example before continuing.'); }
@@ -44,20 +44,44 @@ function readEnvironment() {
   const apiPort = Number(values.API_PORT || 4000);
   if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535) throw new Error('API_PORT is invalid.');
   if (!values.CORS_ORIGINS) throw new Error('CORS_ORIGINS is required.');
-  return { values, port, apiPort };
+  if (mode === 'bootstrap') return { values, port };
+  if (!/^[a-f0-9]{24}$/.test(values.MINIO_APP_ACCESS_KEY ?? '') ||
+      !/^[a-f0-9]{48}$/.test(values.MINIO_APP_SECRET_KEY ?? ''))
+    throw new Error('Run db:dev:configure to configure the MinIO application credentials.');
+  if (values.MINIO_APP_ACCESS_KEY === values.MINIO_ROOT_USER ||
+      values.MINIO_APP_SECRET_KEY === values.MINIO_ROOT_PASSWORD)
+    throw new Error('MinIO root and application credentials must be independent.');
+  const minioApiPort = Number(values.MINIO_API_PORT || 59000);
+  const minioConsolePort = Number(values.MINIO_CONSOLE_PORT || 59001);
+  if (![minioApiPort, minioConsolePort].every(value => Number.isInteger(value) && value > 1024 && value <= 65535) ||
+      minioApiPort === minioConsolePort || [5432, 5433, 55436, port, apiPort].includes(minioApiPort) ||
+      [5432, 5433, 55436, port, apiPort].includes(minioConsolePort)) throw new Error('MinIO ports must be distinct unused high ports.');
+  if (values.MINIO_BUCKET !== 'wasl-local-private' || values.MINIO_REGION !== 'us-east-1')
+    throw new Error('Use the dedicated Wasl local bucket and region.');
+  return { values, port, apiPort, minioApiPort };
 }
 
 function url(role, password, port) {
   return `postgresql://${encodeURIComponent(role)}:${encodeURIComponent(password)}@127.0.0.1:${port}/${database}?schema=public`;
 }
 
-function applicationEnvironment(config) {
+function databaseEnvironment(config) {
   const env = { ...process.env, ...config.values, NODE_ENV: 'development', WASL_STORAGE_DRIVER: 'prisma',
-    WASL_FILE_STORAGE_DRIVER: 'local', WASL_DEV_DATABASE_MARKER: marker };
+    WASL_DEV_DATABASE_MARKER: marker };
   for (const [key, [role, passwordKey]] of Object.entries(roles))
     env[key] = url(role, config.values[passwordKey], config.port);
-  delete env.MIGRATION_DATABASE_URL;
+  for (const key of Object.keys(env)) {
+    if (/^MINIO_/i.test(key) || /^WASL_DEV_\w+_PASSWORD$/i.test(key) || /^MIGRATION_DATABASE_URL$/i.test(key))
+      delete env[key];
+  }
   return env;
+}
+
+function applicationEnvironment(config) {
+  return { ...databaseEnvironment(config), WASL_FILE_STORAGE_DRIVER: 's3',
+    S3_ENDPOINT: `http://127.0.0.1:${config.minioApiPort}`, S3_REGION: config.values.MINIO_REGION,
+    S3_BUCKET: config.values.MINIO_BUCKET, S3_ACCESS_KEY_ID: config.values.MINIO_APP_ACCESS_KEY,
+    S3_SECRET_ACCESS_KEY: config.values.MINIO_APP_SECRET_KEY, S3_FORCE_PATH_STYLE: 'true' };
 }
 
 function pnpm(args, env) {
@@ -83,7 +107,7 @@ async function verifyTarget(client) {
 }
 
 async function bootstrap(config) {
-  const runtime = applicationEnvironment(config);
+  const runtime = databaseEnvironment(config);
   const migrationUrl = url('wasl_migrate', config.values.WASL_DEV_MIGRATOR_PASSWORD, config.port);
   const migrationEnv = { ...runtime, DATABASE_URL: migrationUrl, MIGRATION_DATABASE_URL: migrationUrl };
   await pnpm(['--filter', '@wasl/api', 'exec', 'prisma', 'validate'], migrationEnv);
@@ -110,7 +134,7 @@ async function bootstrap(config) {
 
 async function main() {
   const mode = process.argv[2];
-  const config = readEnvironment();
+  const config = readEnvironment(mode);
   if (mode === 'bootstrap') return bootstrap(config);
   if (mode === 'api') return pnpm(['--filter', '@wasl/api', 'run', 'dev'], applicationEnvironment(config));
   throw new Error('Expected bootstrap or api mode.');
