@@ -95,9 +95,20 @@ multiple memberships can switch workspaces from Account.
 
 The Platform Admin API provides no administrator directory, direct membership
 revocation, school deletion, platform-wide announcements, or activity feed.
-Suspected corrupted Arabic school names fall back to the stored English name
-for display. The school edit form retains the original value until an
-administrator explicitly saves a change.
+School creation accepts the required Arabic `nameAr` and optional `nameEn`
+on the Arabic-first path. The original `name` request field is still accepted
+for legacy clients. Responses keep `name` as a non-null display fallback
+and add `nameEn`, which is null when there is no distinct English name.
+For Arabic-only schools, the existing `name` column mirrors `nameAr`.
+An explicit `PATCH` with `nameEn: null` clears the English name when a
+valid Arabic name is present. The schema needs no migration or backfill.
+Search matches either stored name.
+
+The directory falls back to the other saved name when an Arabic name appears
+corrupted. The edit form retains the stored value until an administrator
+explicitly edits it. A browser-selected language overrides the account
+preference on that device. Devices without an override use the account
+preference or Arabic by default.
 
 ## Web session deployment model
 

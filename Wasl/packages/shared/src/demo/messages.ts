@@ -1,4 +1,5 @@
 import type { Locale } from "./model";
+import { formatSchoolDate } from "../localization";
 // Tuples keep both languages beside each other; field definitions use these same keys.
 export const messages = {
   skipWorkspace: ["Skip to workspace", "انتقل إلى مساحة العمل"],
@@ -45,4 +46,4 @@ export type TextKey = keyof typeof messages;
 export function text(locale: Locale, key: string): string { const pair = messages[key as TextKey]; return pair ? pair[locale === "ar" ? 1 : 0] : key; }
 export function label(locale: Locale, record?: { name: string; nameAr: string }): string { return record ? locale === "ar" ? record.nameAr : record.name : "—"; }
 export const number = (locale: Locale, value: number) => new Intl.NumberFormat(locale === "ar" ? "ar-PS" : "en-GB").format(value);
-export const date = (locale: Locale, value: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat(locale === "ar" ? "ar-PS" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jerusalem" }).format(new Date(value)) : "—";
+export const date = (locale: Locale, value: string) => formatSchoolDate(locale, value, true);

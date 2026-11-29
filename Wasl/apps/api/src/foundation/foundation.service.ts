@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import type { AcademicDtoMap, AcademicOverviewDto, ChildDto, ClassDto, Page, Role, RosterEntryDto } from '@wasl/shared';
+import { DEFAULT_LOCALE, isArabicSchoolName } from '@wasl/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { requireActor } from './authorization';
 import type { AcademicKind, AcademicMap, AcademicYear, Enrollment, ParentLink, PersonProfile, Section, SectionSubject, Semester } from './entities';
@@ -12,6 +13,14 @@ import type { AcademicListDto, CreateLinkDto, CreateMembershipDto, CreateSchoolD
 
 const notFound = () => new NotFoundException('Record not found');
 const requireValue = <T>(value: T | undefined): T => { if (value === undefined) throw new BadRequestException('A required field is missing'); return value; };
+function requireArabicSchoolName(value?: string | null) {
+  if (!isArabicSchoolName(value)) throw new BadRequestException('Enter a valid Arabic school name');
+  return value;
+}
+function checkSchoolNameFields(input: CreateSchoolDto) {
+  if (input.name !== undefined && input.nameEn !== undefined)
+    throw new BadRequestException('Use only one English school name field');
+}
 const dateOnly = (value: string): Date => { const d = new Date(value + 'T00:00:00.000Z'); if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(d.getTime()) || d.toISOString().slice(0,10) !== value) throw new BadRequestException('Use a valid YYYY-MM-DD calendar date'); return d; };
 const immutable = (before: string | undefined, after: string) => { if (before !== undefined && before !== after) throw new ConflictException('Relationship identifiers are immutable; create a new relationship to preserve history'); };
 type AcademicWrite = { name?: string; startDate?: string; endDate?: string; archived?: boolean; academicYearId?: string; gradeId?: string; level?: number; nameAr?: string; nameEn?: string; code?: string | null; sectionId?: string; subjectId?: string; teacherId?: string | null; studentId?: string; status?: Enrollment['status'] };
@@ -49,13 +58,26 @@ export class FoundationService {
   }
   getSchool(actor: AuthUser, id: string) { return this.platform(actor, async r => { const s = await r.schools.get(id); if (!s) throw notFound(); return { ...schoolDto(s), studentCount: await r.schools.countPeople(id, 'STUDENT'), teacherCount: await r.schools.countPeople(id, 'TEACHER') }; }); }
   createSchool(actor: AuthUser, input: CreateSchoolDto) {
-    return this.platform(actor, async r => schoolDto(await r.schools.create({ id: randomUUID(), name: input.name, nameAr: input.nameAr ?? null, locale: input.locale ?? 'ar', active: true, createdAt: new Date() })));
+    return this.platform(actor, async r => {
+      checkSchoolNameFields(input);
+      const nameAr = input.name === undefined ? requireArabicSchoolName(input.nameAr) : input.nameAr ?? null;
+      const name = input.name ?? input.nameEn ?? requireArabicSchoolName(nameAr);
+      return schoolDto(await r.schools.create({ id: randomUUID(), name, nameAr, locale: input.locale ?? DEFAULT_LOCALE, active: true, createdAt: new Date() }));
+    });
   }
   updateSchool(actor: AuthUser, id: string, input: UpdateSchoolDto) {
     return this.platform(actor, async r => {
-      if (!await r.schools.get(id)) throw notFound();
+      const school = await r.schools.get(id);
+      if (!school) throw notFound();
+      checkSchoolNameFields(input);
       const patch: UpdateSchoolDto = {};
       for (const key of ['name', 'nameAr', 'locale', 'active'] as const) if (input[key] !== undefined) Object.assign(patch, { [key]: input[key] });
+      if (input.nameEn !== undefined) {
+        if (input.nameAr !== undefined) requireArabicSchoolName(input.nameAr);
+        patch.name = input.nameEn ?? requireArabicSchoolName(input.nameAr === undefined ? school.nameAr : input.nameAr);
+      } else if (input.name === undefined && school.name === school.nameAr && isArabicSchoolName(school.nameAr) && isArabicSchoolName(input.nameAr)) {
+        patch.name = input.nameAr;
+      }
       return schoolDto(await r.schools.update(id, patch));
     });
   }
@@ -72,7 +94,7 @@ export class FoundationService {
         if (input.fullName !== undefined || input.password !== undefined || input.preferredLanguage !== undefined) throw new BadRequestException('For an existing identity supply email only; profile and password are not overwritten');
       } else {
         if (!input.fullName || !passwordHash) throw new BadRequestException('A new identity requires fullName and password');
-        user = await r.identity.createPerson({ id: randomUUID(), email: input.email.trim().toLowerCase(), fullName: input.fullName, passwordHash, preferredLanguage: input.preferredLanguage ?? 'ar', active: true, createdAt: new Date() });
+        user = await r.identity.createPerson({ id: randomUUID(), email: input.email.trim().toLowerCase(), fullName: input.fullName, passwordHash, preferredLanguage: input.preferredLanguage ?? DEFAULT_LOCALE, active: true, createdAt: new Date() });
       }
       const userId = user.id;
       const previous = (await r.people.memberships()).find(m => m.userId === userId && m.role === 'SCHOOL_ADMIN');
@@ -97,7 +119,7 @@ export class FoundationService {
     return this.school(actor, ['SCHOOL_ADMIN'], async r => {
       const email = input.email.trim().toLowerCase();
       if (await r.identity.personByEmail(email)) throw new ConflictException('Identity already exists; use the membership endpoint');
-      const user = await r.identity.createPerson({ id: randomUUID(), email, fullName: input.fullName, passwordHash, preferredLanguage: input.preferredLanguage ?? 'ar', active: true, createdAt: new Date() });
+      const user = await r.identity.createPerson({ id: randomUUID(), email, fullName: input.fullName, passwordHash, preferredLanguage: input.preferredLanguage ?? DEFAULT_LOCALE, active: true, createdAt: new Date() });
       const membership = await r.people.createMembership({ id: randomUUID(), schoolId: actor.schoolId!, userId: user.id, role: input.role, active: true, createdAt: new Date() });
       return { user: userDto(user), membership: memberDto(membership) };
     }, 'school-administration');

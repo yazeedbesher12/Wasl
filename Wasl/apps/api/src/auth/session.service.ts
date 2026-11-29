@@ -93,7 +93,10 @@ export class AuthService {
   }
   private async meInside(r: Repositories, userId: string, selected: Membership): Promise<MeDto> {
     const user = await r.identity.personById(userId); if (!user?.active) throw invalid();
-    const memberships = await Promise.all((await this.available(r, userId)).map(async m => ({ id: m.id, schoolId: m.schoolId, schoolName: m.schoolId ? (await r.schools.get(m.schoolId))?.name ?? null : null, role: m.role })));
+    const memberships = await Promise.all((await this.available(r, userId)).map(async m => {
+      const school = m.schoolId ? await r.schools.get(m.schoolId) : null;
+      return { id: m.id, schoolId: m.schoolId, schoolName: school?.name ?? null, schoolNameAr: school?.nameAr ?? null, role: m.role };
+    }));
     return { id: user.id, email: user.email, fullName: user.fullName, preferredLanguage: user.preferredLanguage, activeSchoolId: selected.schoolId, activeRole: selected.role, membershipId: selected.id, memberships };
   }
   private async issue(r: Repositories, userId: string, email: string, membership: Membership, familyId: string) {

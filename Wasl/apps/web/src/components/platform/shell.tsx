@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { localeDirection } from '@wasl/shared';
 import { ActionLink, Button, Dialog, Feedback, Icon, Loading, SideNavigation, Workspace } from '@/components/design-system';
 import { home, useApiSession } from '@/components/connected/session';
 import { directoryPath } from '@/lib/platform/copy';
@@ -51,11 +52,11 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     <span className="platform-identity-copy"><bdi title={name}>{name}</bdi><small>{t('role')}</small></span></>;
   const brand = <Link className="platform-brand" href="/admin"><span aria-hidden="true">و</span><strong>{t('brand')}<small>{t('platform')}</small></strong></Link>;
 
-  return <div className="ds-root platform" lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+  return <div className="ds-root platform" lang={locale} dir={localeDirection(locale)}>
     {!authorized ? <div className="platform-auth">
       {!session.ready ? <Loading label={t('loading')} /> : session.user ?
         <Feedback tone="warning" actions={<ActionLink href={home(session.user.activeRole)}>{t('returnHome')}</ActionLink>}>{t('roleRequired')}</Feedback> :
-        session.error ? <Feedback tone="danger" actions={<Button onClick={() => void session.refresh()}>{t('retry')}</Button>}>{session.t(session.error)}</Feedback> :
+        session.error ? <Feedback tone="danger" actions={<Button onClick={() => void session.refresh()}>{t('retry')}</Button>}>{t('serviceUnavailable')}</Feedback> :
         <ActionLink href="/login">{t('login')}</ActionLink>}
     </div> : <Workspace skipLabel={t('skip')} navigation={<>
       {brand}{nav}

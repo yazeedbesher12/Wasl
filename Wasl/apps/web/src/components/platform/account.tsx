@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { localizedSchoolName, preferredLocale } from '@wasl/shared';
 import { Breadcrumbs, Button, Feedback, Icon, PageHeader, SelectField, Surface, TextField } from '@/components/design-system';
 import { client, useApiSession } from '@/components/connected/session';
 import { word } from '@/lib/connected/catalog';
@@ -23,19 +24,22 @@ export function PlatformAccount() {
         <div className="platform-account-summary"><span className="platform-avatar" aria-hidden="true">{Array.from(user.fullName.trim())[0]?.toLocaleUpperCase() ?? 'و'}</span>
           <div><strong><bdi>{user.fullName}</bdi></strong><small>{t('role')}</small></div>
         </div>
-        <form key={`${user.id}:${user.fullName}:${user.preferredLanguage}`} className="platform-form" aria-busy={busy} onSubmit={async event => {
+        <form key={`${user.id}:${user.fullName}:${user.preferredLanguage}`} className="platform-form" noValidate aria-busy={busy} onSubmit={async event => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
           const fullName = String(data.get('fullName') ?? '').trim();
-          if (!fullName) {
+          if (!fullName || fullName.length > 200) {
             setNameError(true);
             form.querySelector<HTMLInputElement>('input[name="fullName"]')?.focus();
             return;
           }
-          const preferredLanguage = data.get('preferredLanguage') === 'ar' ? 'ar' : 'en';
+          const preferredLanguage = preferredLocale(String(data.get('preferredLanguage'))) ?? user.preferredLanguage;
           const updated = await run(() => client.updateProfile({ fullName, preferredLanguage }), 'accountSaved');
-          if (updated) await session.refresh();
+          if (updated) {
+            if (updated.preferredLanguage !== user.preferredLanguage) session.setLocale(updated.preferredLanguage);
+            await session.refresh();
+          }
         }}>
           <MutationError error={error} />
           <TextField name="fullName" label={t('fullName')} required maxLength={200} defaultValue={user.fullName} autoComplete="name" dir="auto"
@@ -48,7 +52,7 @@ export function PlatformAccount() {
     </Surface>
     {user.memberships.length > 1 && <Surface title={t('workspace')}>
       <div className="ds-surface-body">
-        {session.error && <Feedback tone="danger">{session.t(session.error)}</Feedback>}
+        {session.error && <Feedback tone="danger">{t('workspaceUnavailable')}</Feedback>}
         <form className="platform-form" onSubmit={event => {
           event.preventDefault();
           const choice = Number(new FormData(event.currentTarget).get('membership'));
@@ -58,7 +62,7 @@ export function PlatformAccount() {
           <SelectField label={t('accessRole')} name="membership" defaultValue={user.memberships.findIndex(member =>
             member.role === user.activeRole && member.schoolId === user.activeSchoolId)} disabled={session.busy}>
             {user.memberships.map((membership, index) => <option key={`${membership.schoolId}:${membership.role}`} value={index}>
-              {membership.schoolName ?? t('platform')} · {word(membership.role, locale === 'ar')}
+              {membership.schoolName ? localizedSchoolName({ name: membership.schoolName, nameAr: membership.schoolNameAr }, locale) : t('platform')} · {word(membership.role, locale === 'ar')}
             </option>)}
           </SelectField>
           <div className="ds-actions"><Button type="submit" disabled={session.busy}>{t('switchWorkspace')}</Button></div>

@@ -2,16 +2,16 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import type { Locale, SchoolSummaryDto, UserDto } from '@wasl/shared';
+import { DEFAULT_LOCALE, isArabicSchoolName, preferredLocale, schoolEnglishName, type SchoolSummaryDto, type SchoolUpdate, type UserDto } from '@wasl/shared';
 import { ActionLink, Breadcrumbs, Button, Feedback, Icon, Metric, PageHeader, SelectField, Surface, TextField } from '@/components/design-system';
 import { client, useApiSession } from '@/components/connected/session';
-import { corruptArabic, displaySchoolName, schoolPath } from '@/lib/platform/copy';
+import { corruptArabic, displaySchoolName, schoolPath, type CopyKey } from '@/lib/platform/copy';
 import { SchoolActions, SchoolStatus } from './schools';
 import { MutationError, RequestState, useLoad, useMutation, usePlatformLanguage } from './state';
 
 export function LanguageOptions() {
   const { t } = usePlatformLanguage();
-  return <><option value="en">{t('english')}</option><option value="ar">{t('arabic')}</option></>;
+  return <><option value="ar">{t('arabic')}</option><option value="en">{t('english')}</option></>;
 }
 function SchoolTrail({ directory, school, editing = false }: { directory: string; school?: SchoolSummaryDto; editing?: boolean }) {
   const { t, locale } = usePlatformLanguage();
@@ -32,27 +32,36 @@ function AdministratorForm({ school }: { school: SchoolSummaryDto }) {
   const { user, refresh } = useApiSession();
   const [create, setCreate] = useState(false);
   const [assigned, setAssigned] = useState<UserDto>();
-  const [passwordError, setPasswordError] = useState(false);
+  const [invalid, setInvalid] = useState<{ field: 'email' | 'fullName' | 'password'; message: CopyKey }>();
   const { run, busy, error, clear } = useMutation();
   return <Surface title={t('schoolAdministrators')} description={t('assignDescription')}>
     <div className="ds-surface-body">
       {!school.active ? <Feedback tone="warning">{t('assignInactive')}</Feedback> : <>
-        {assigned && <Feedback tone="success">{t('assigned')} <bdi>{assigned.fullName} ({assigned.email})</bdi></Feedback>}
-        <form className="platform-form" aria-busy={busy} onSubmit={async event => {
+        {assigned && <Feedback tone="success">{t('assigned')} <bdi>{assigned.fullName}</bdi> (<bdi dir="ltr">{assigned.email}</bdi>)</Feedback>}
+        <form className="platform-form" noValidate aria-busy={busy} onSubmit={async event => {
           event.preventDefault();
           const form = event.currentTarget;
           const values = new FormData(form);
+          const email = String(values.get('email') ?? '').trim();
+          const fullName = String(values.get('fullName') ?? '').trim();
           const password = String(values.get('password') ?? '');
-          if (create && new TextEncoder().encode(password).length > 72) {
-            setPasswordError(true);
-            form.querySelector<HTMLInputElement>('[name="password"]')?.focus();
+          const emailInput = form.querySelector<HTMLInputElement>('[name="email"]');
+          const reject = (field: 'email' | 'fullName' | 'password', message: CopyKey) => {
+            setInvalid({ field, message });
+            form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
+          };
+          if (!email || emailInput?.validity.typeMismatch || email.length > 254) {
+            reject('email', 'emailInvalid');
             return;
           }
+          if (create && (!fullName || fullName.length > 200)) { reject('fullName', 'nameRequired'); return; }
+          if (create && Array.from(password).length < 12) { reject('password', 'passwordMin'); return; }
+          if (create && new TextEncoder().encode(password).length > 72) { reject('password', 'passwordLong'); return; }
+          setInvalid(undefined);
           setAssigned(undefined);
-          const email = String(values.get('email') ?? '').trim();
           const result = await run(() => client.provisionSchoolAdministrator(school.id, create ? {
-            email, password, fullName: String(values.get('fullName') ?? '').trim(),
-            preferredLanguage: values.get('preferredLanguage') === 'ar' ? 'ar' : 'en',
+            email, password, fullName,
+            preferredLanguage: preferredLocale(String(values.get('preferredLanguage'))) ?? DEFAULT_LOCALE,
           } : { email }), 'assigned');
           if (result) {
             setAssigned(result.user);
@@ -62,16 +71,18 @@ function AdministratorForm({ school }: { school: SchoolSummaryDto }) {
         }}>
           <MutationError error={error} />
           <SelectField label={t('accountType')} value={create ? 'new' : 'existing'} disabled={busy} onChange={event => {
-            setCreate(event.target.value === 'new'); setPasswordError(false); clear();
+            setCreate(event.target.value === 'new'); setInvalid(undefined); clear();
           }}>
             <option value="existing">{t('existingAccount')}</option><option value="new">{t('newAccount')}</option>
           </SelectField>
-          <TextField label={t('email')} name="email" type="email" autoComplete="off" dir="ltr" required maxLength={254} placeholder="name@example.org" disabled={busy} />
+          <TextField label={t('email')} name="email" type="email" autoComplete="off" dir="ltr" required maxLength={254} placeholder="name@example.org" disabled={busy}
+            error={invalid?.field === 'email' ? t(invalid.message) : undefined} onChange={() => { if (invalid?.field === 'email') setInvalid(undefined); }} />
           {create && <>
-            <TextField label={t('fullName')} name="fullName" required pattern=".*\S.*" maxLength={200} dir="auto" disabled={busy} />
+            <TextField label={t('fullName')} name="fullName" required maxLength={200} dir="auto" placeholder={t('fullNamePlaceholder')} disabled={busy}
+              error={invalid?.field === 'fullName' ? t(invalid.message) : undefined} onChange={() => { if (invalid?.field === 'fullName') setInvalid(undefined); }} />
             <TextField label={t('password')} name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" disabled={busy}
-              hint={t('passwordHint')} error={passwordError ? t('passwordHint') : undefined} onChange={() => setPasswordError(false)} />
-            <SelectField label={t('preferredLanguage')} name="preferredLanguage" defaultValue={school.locale} disabled={busy}><LanguageOptions /></SelectField>
+              hint={t('passwordHint')} error={invalid?.field === 'password' ? t(invalid.message) : undefined} onChange={() => { if (invalid?.field === 'password') setInvalid(undefined); }} />
+            <SelectField label={t('preferredLanguage')} name="preferredLanguage" defaultValue={DEFAULT_LOCALE} disabled={busy}><LanguageOptions /></SelectField>
           </>}
           <div className="ds-actions"><Button variant="primary" type="submit" disabled={busy}>{t(busy ? 'saving' : 'assign')}</Button></div>
         </form>
@@ -87,6 +98,9 @@ export function SchoolDetails({ id, directory }: { id: string; directory: string
   const { data: school, error, retry } = useLoad(read, version);
   if (!school) return <><BackLink href={directory} /><Surface><RequestState error={error} retry={retry} /></Surface></>;
   const invalidArabic = corruptArabic(school.nameAr);
+  const english = school.nameEn === undefined ? schoolEnglishName(school.name, school.nameAr) : school.nameEn;
+  const arabicName = <div key="ar"><dt>{t('nameAr')}</dt><dd>{invalidArabic ? '—' : <bdi>{school.nameAr || t('missing')}</bdi>}</dd></div>;
+  const englishName = <div key="en"><dt>{t('name')}</dt><dd><bdi>{english || t('missing')}</bdi></dd></div>;
   return <>
     <SchoolTrail school={school} directory={directory} />
     <BackLink href={directory} />
@@ -98,11 +112,10 @@ export function SchoolDetails({ id, directory }: { id: string; directory: string
           <div className="ds-surface-body">
             {invalidArabic && <Feedback tone="warning">{t('corrupted')}</Feedback>}
             <dl className="platform-details">
-              <div><dt>{t('name')}</dt><dd><bdi>{school.name}</bdi></dd></div>
-              <div><dt>{t('nameAr')}</dt><dd>{invalidArabic ? '—' : <bdi>{school.nameAr || t('missing')}</bdi>}</dd></div>
+              {locale === 'ar' ? [arabicName, englishName] : [englishName, arabicName]}
               <div><dt>{t('schoolLanguage')}</dt><dd>{t(school.locale === 'ar' ? 'arabic' : 'english')}</dd></div>
               <div><dt>{t('dateAdded')}</dt><dd><time dateTime={school.createdAt}>{date(school.createdAt)}</time></dd></div>
-              <div><dt>{t('schoolId')}</dt><dd><bdi className="platform-id">{school.id}</bdi></dd></div>
+              <div><dt>{t('schoolId')}</dt><dd><bdi className="platform-id" dir="ltr">{school.id}</bdi></dd></div>
             </dl>
           </div>
         </Surface>
@@ -119,12 +132,12 @@ export function SchoolDetails({ id, directory }: { id: string; directory: string
 }
 
 function Editor({ school, directory }: { school?: SchoolSummaryDto; directory: string }) {
-  const { t } = usePlatformLanguage();
+  const { t, locale } = usePlatformLanguage();
   const router = useRouter();
   const { run, busy, error } = useMutation();
   const [submitted, setSubmitted] = useState(false);
   const saving = busy || submitted;
-  const [nameError, setNameError] = useState(false);
+  const [invalidName, setInvalidName] = useState<'nameAr' | 'nameEn'>();
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     if (!dirty) return;
@@ -133,6 +146,13 @@ function Editor({ school, directory }: { school?: SchoolSummaryDto; directory: s
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   const back = school ? schoolPath(school.id, directory) : directory;
+  const initialEnglish = school && (school.nameEn === undefined ? schoolEnglishName(school.name, school.nameAr) : school.nameEn);
+  const arabicInput = <TextField key="ar" label={t('nameAr')} name="nameAr" required minLength={2} maxLength={200} lang="ar" dir="rtl" defaultValue={school?.nameAr ?? ''}
+    hint={t('nameArHint')} placeholder={t('nameArPlaceholder')} disabled={saving} error={invalidName === 'nameAr' ? t('arabicNameRequired') : undefined}
+    onChange={() => { if (invalidName === 'nameAr') setInvalidName(undefined); }} />;
+  const englishInput = <TextField key="en" label={t('name')} name="nameEn" minLength={2} maxLength={200} lang="en" dir="ltr" defaultValue={initialEnglish ?? ''}
+    hint={t('nameHint')} placeholder={t('namePlaceholder')} disabled={saving} error={invalidName === 'nameEn' ? t('englishNameLength') : undefined}
+    onChange={() => { if (invalidName === 'nameEn') setInvalidName(undefined); }} />;
   return <>
     <SchoolTrail school={school} editing={Boolean(school)} directory={directory} />
     <BackLink href={back} detail={Boolean(school)} />
@@ -145,24 +165,32 @@ function Editor({ school, directory }: { school?: SchoolSummaryDto; directory: s
           if (saving) return;
           const form = event.currentTarget;
           const values = new FormData(form);
-          const name = String(values.get('name') ?? '').trim();
-          if (name.length < 2) {
-            setNameError(true);
-            form.querySelector<HTMLInputElement>('[name="name"]')?.focus();
+          const rawArabic = String(values.get('nameAr') ?? '');
+          const nameAr = rawArabic.trim();
+          const nameEn = String(values.get('nameEn') ?? '').trim() || null;
+          const arabicChanged = rawArabic !== school?.nameAr;
+          if ((!school || arabicChanged || !nameAr) && !isArabicSchoolName(nameAr)) {
+            setInvalidName('nameAr');
+            form.querySelector<HTMLInputElement>('[name="nameAr"]')?.focus();
             return;
           }
-          const nameAr = String(values.get('nameAr') ?? '').trim() || null;
-          const locale: Locale = values.get('locale') === 'ar' ? 'ar' : 'en';
-          const data = { name, nameAr, locale };
-          const saved = await run(() => school ? client.updateSchool(school.id, data) : client.createSchool(data), school ? 'schoolSaved' : 'schoolCreated');
+          if (nameEn && (nameEn.length < 2 || nameEn.length > 200)) {
+            setInvalidName('nameEn');
+            form.querySelector<HTMLInputElement>('[name="nameEn"]')?.focus();
+            return;
+          }
+          const schoolLocale = preferredLocale(String(values.get('locale'))) ?? DEFAULT_LOCALE;
+          const changes: SchoolUpdate = { locale: schoolLocale };
+          if (arabicChanged) changes.nameAr = nameAr;
+          if (nameEn !== (initialEnglish ?? null)) changes.nameEn = nameEn;
+          const saved = await run(() => school
+            ? client.updateSchool(school.id, changes)
+            : client.createSchool({ nameAr, nameEn, locale: schoolLocale }), school ? 'schoolSaved' : 'schoolCreated');
           if (saved) { setSubmitted(true); setDirty(false); router.replace(schoolPath(saved.id, directory)); }
         }}>
           <MutationError error={error} />
-          <TextField label={t('name')} name="name" required minLength={2} maxLength={200} dir="ltr" defaultValue={school?.name ?? ''}
-            hint={t('nameHint')} placeholder={t('namePlaceholder')} disabled={saving} error={nameError ? t('nameHint') : undefined} onChange={() => setNameError(false)} />
-          <TextField label={t('nameAr')} name="nameAr" maxLength={200} lang="ar" dir="rtl" defaultValue={school?.nameAr ?? ''}
-            hint={t('nameArHint')} placeholder={t('nameArPlaceholder')} disabled={saving} />
-          <SelectField label={t('schoolLanguage')} name="locale" defaultValue={school?.locale ?? 'ar'} hint={t('schoolLanguageHint')} disabled={saving}><LanguageOptions /></SelectField>
+          {locale === 'ar' ? [arabicInput, englishInput] : [englishInput, arabicInput]}
+          <SelectField label={t('schoolLanguage')} name="locale" defaultValue={school?.locale ?? DEFAULT_LOCALE} hint={t('schoolLanguageHint')} disabled={saving}><LanguageOptions /></SelectField>
           <div className="ds-actions platform-form-actions"><Button variant="primary" type="submit" disabled={saving}>{t(saving ? 'saving' : 'save')}</Button><ActionLink href={back}>{t('cancel')}</ActionLink></div>
         </form>
       </div>

@@ -35,6 +35,39 @@ composition outside the design-system folder. Store role-specific layout and
 presentation rules in their route styles. Keep the `ds-` selectors scoped so
 introducing another workspace does not restyle an existing role.
 
+### Arabic-first localization
+
+These conventions apply to the Platform Administrator now and are mandatory
+for future School Administrator, Teacher, Student, Parent, Login, and mobile
+redesigns.
+
+- Default to Arabic on a first visit and for new schools and accounts. Resolve
+  the display language from an explicit browser or device selection first,
+  then the signed-in account preference, then Arabic. Keep English available
+  and retain existing preferences. Keep the browser heading language and
+  layout direction in sync with the effective language.
+- Put the required official Arabic school name first in Arabic school forms.
+  Offer the English name as an optional field. Arabic views prefer the Arabic
+  name and English views prefer the English name. Use the other stored name
+  when needed. Report suspected corrupted Arabic names and leave stored values
+  alone unless an administrator explicitly edits them.
+- Use clear Modern Standard Arabic and terms familiar to Palestinian schools.
+  Keep common bilingual strings and locale helpers in
+  `packages/shared/src/localization.ts`. Keep feature copy adjacent to its
+  feature. Translate validation, error states, and enum labels through known
+  messages. Keep user-entered text, email addresses, and technical identifiers
+  as entered. Use bidirectional isolation for names and LTR for identifiers
+  and email. A personal name may be in Arabic without a transliteration.
+- Use `ar-PS` where supported, Gregorian dates, and `Asia/Hebron` for
+  school-facing times. Keep timestamps stored and transported consistently as
+  UTC instants. Use the shared formatter so formatting a date never changes
+  the persisted value.
+- Use the shared Noto Sans Arabic font, the Arabic line-height tokens, and
+  logical CSS properties. Verify long names and dialog text at narrow widths.
+  Mirror directional icons only when their meaning follows reading direction.
+- Use fictional Palestinian-style school and Arabic personal names in new
+  fixtures. Preserve existing local fixture records and login credentials.
+
 ## Roles and permissions
 
 Five roles, checked on every API call: a user's role applies inside one school, except platform admins (all schools) and parents (only their linked children, possibly across schools).
