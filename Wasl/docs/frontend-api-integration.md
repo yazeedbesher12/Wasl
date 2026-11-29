@@ -77,6 +77,28 @@ ignored. Unavailable services show a retry state. Unreleased marks and author
 answer keys are never supplied to student/parent views. Parent child projections
 recheck verified links, active identities, school and enrollment on each request.
 
+### Platform Administrator web
+
+`/admin` shows actual school totals and counts active teacher and student
+memberships across school summaries. A person with memberships in multiple
+schools contributes once for each active school membership returned by the API.
+`/admin/schools` uses server-side bilingual name search, access filters and
+pagination. Search, filters and the current page survive browser history and
+links back from a school.
+
+School details support editing and confirmed suspension or reactivation. An
+active school allows administrator assignment by existing account email or by
+creating a new account. The API can also reactivate that account's inactive
+administrator membership during assignment. Account settings support editing
+the signed-in administrator's name and preferred language. Accounts with
+multiple memberships can switch workspaces from Account.
+
+The Platform Admin API provides no administrator directory, direct membership
+revocation, school deletion, platform-wide announcements, or activity feed.
+Suspected corrupted Arabic school names fall back to the stored English name
+for display. The school edit form retains the original value until an
+administrator explicitly saves a change.
+
 ## Web session deployment model
 
 The browser calls the Next Node proxy at `/api/wasl`. Access and refresh
