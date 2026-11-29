@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { localeDirection } from '@wasl/shared';
 import { ActionLink, Button, Dialog, Feedback, Icon, Loading, SideNavigation, Workspace } from '@/components/design-system';
@@ -22,17 +22,10 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
-  const mainRoute = useRef(pathname);
   useEffect(() => {
     if (session.ready && !session.user && !session.error) router.replace('/login');
   }, [session.ready, session.user, session.error, router]);
-  useEffect(() => {
-    setDrawer(false);
-    if (pathname !== mainRoute.current) {
-      mainRoute.current = pathname;
-      document.getElementById('workspace-content')?.focus({ preventScroll: true });
-    }
-  }, [pathname]);
+  useEffect(() => { setDrawer(false); }, [pathname]);
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 881px)');
     const close = () => { if (desktop.matches) setDrawer(false); };
@@ -58,7 +51,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         <Feedback tone="warning" actions={<ActionLink href={home(session.user.activeRole)}>{t('returnHome')}</ActionLink>}>{t('roleRequired')}</Feedback> :
         session.error ? <Feedback tone="danger" actions={<Button onClick={() => void session.refresh()}>{t('retry')}</Button>}>{t('serviceUnavailable')}</Feedback> :
         <ActionLink href="/login">{t('login')}</ActionLink>}
-    </div> : <Workspace skipLabel={t('skip')} navigation={<>
+    </div> : <Workspace skipLabel={t('skip')} pageParam="page" navigation={<>
       {brand}{nav}
       <div className="platform-side-footer"><Link href="/admin/settings" className="platform-identity" aria-label={t('account')}>{identity}</Link>
         <Button variant="quiet" className="ds-icon-button" onClick={() => void session.logout()} disabled={session.busy} aria-label={t('logout')} title={t('logout')}><Icon name="logout" /></Button>

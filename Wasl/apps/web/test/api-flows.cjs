@@ -284,6 +284,7 @@ async function main() {
   const platform = await signIn('platform@wasl.test');
   console.log('PASS real login and role routing for five roles');
   await activate(student);
+  await student.page.locator('html[lang="en"][dir="ltr"]').waitFor({ state: 'attached' });
   await student.page.getByRole('button', { name: 'عربي', exact: true }).click();
   await student.page.locator('html[lang="ar"][dir="rtl"]').waitFor({ state: 'attached' });
   await student.page.getByRole('button', { name: 'English', exact: true }).click();
@@ -513,6 +514,18 @@ async function main() {
     const languageControl = platformPage.locator('.platform-language select');
     await languageControl.selectOption(language);
     await platformPage.goto(base + '/admin/schools?search=' + encodeURIComponent('وادي التين'));
+    const expectedName = language === 'ar' ? arabicOnlyName : longEnglishName;
+    const nameLink = platformPage.getByRole('link', { name: expectedName, exact: true });
+    const preview = nameLink.locator('.ds-clamped-text');
+    assert.equal(await preview.textContent(), expectedName);
+    assert.equal(await preview.evaluate(element => getComputedStyle(element).webkitLineClamp), '2');
+    await platformPage.getByText(language === 'ar' ? 'مدرسة واحدة' : '1 school', { exact: true }).waitFor();
+    if (language === 'en') {
+      const positions = await platformPage.locator('.ds-actions-compact > .ds-button').evaluateAll(buttons =>
+        buttons.map(button => button.getBoundingClientRect().top));
+      assert.equal(positions.length, 3);
+      assert.ok(positions.every(top => Math.abs(top - positions[0]) < 1), 'Desktop actions share one row');
+    }
     await platformPage.getByRole('button', { name: language === 'ar' ? /^تعليق مدرسة وادي التين/ : /^Suspend Wadi-Al-Tin/ }).click();
     const confirmation = platformPage.getByRole('dialog');
     await confirmation.waitFor();
@@ -520,11 +533,40 @@ async function main() {
     assert.ok(size.scroll <= size.width + 1, 'Long localized names wrap inside the suspension dialog');
     await confirmation.press('Escape');
     await confirmation.waitFor({ state: 'hidden' });
+    await nameLink.click();
+    await platformPage.getByRole('heading', { name: expectedName, exact: true }).waitFor();
+    assert.equal(await platformPage.evaluate(() => window.scrollY), 0);
+    await platformPage.getByRole('link', { name: language === 'ar' ? 'عرض اسم المدرسة كاملًا' : 'View full school name', exact: true }).click();
+    await platformPage.waitForURL(url => url.hash === '#school-information');
+    await platformPage.locator('#school-information').getByText(expectedName, { exact: true }).waitFor();
+    assert.ok(await platformPage.evaluate(() =>
+      document.getElementById('school-information').getBoundingClientRect().top >=
+      document.querySelector('.ds-topbar').getBoundingClientRect().bottom - 1));
   }
   await platformPage.setViewportSize({ width: 1280, height: 844 });
   await platformPage.locator('.platform-language select').selectOption('en');
   await platform.page.goto(base + '/admin/schools/new');
   await save(platform.page, { nameEn: 'Connected school', nameAr: 'مدرسة متصلة', locale: 'en' });
+  await platformPage.getByRole('heading', { name: 'Connected school', exact: true }).waitFor();
+  const connectedPath = new URL(platformPage.url()).pathname;
+  for (const nameAr of ['مدرسة السنديان الأساسية', 'مدرسة السنديان الثانوية']) {
+    assert.equal((await browserJson(platformPage, 'admin/schools', { nameAr })).status, 201);
+  }
+  await platformPage.locator('.platform-language select').selectOption('ar');
+  await platformPage.goto(base + '/admin/schools?search=' + encodeURIComponent('السنديان'));
+  await platformPage.getByText('مدرستان', { exact: true }).waitFor();
+  await platformPage.locator('.platform-language select').selectOption('en');
+  await platformPage.goto(base + '/admin/schools?limit=5');
+  await platformPage.setViewportSize({ width: 1280, height: 500 });
+  const pagination = platformPage.getByRole('navigation', { name: 'School directory pages' });
+  await pagination.getByRole('link', { name: 'Next', exact: true }).click();
+  await platformPage.waitForURL(url => url.searchParams.get('page') === '2');
+  await pagination.getByText(/Page 2 of/).waitFor();
+  assert.equal(await platformPage.evaluate(() => window.scrollY), 0);
+  await pagination.getByRole('link', { name: 'Previous', exact: true }).click();
+  await pagination.getByText(/Page 1 of/).waitFor();
+  await platformPage.setViewportSize({ width: 1280, height: 900 });
+  await platformPage.goto(base + connectedPath);
   await platformPage.getByRole('heading', { name: 'Connected school', exact: true }).waitFor();
   const platformNavigation = platformPage.getByRole('navigation', { name: 'Main navigation' });
   assert.equal(await platformNavigation.getByRole('link', { name: 'Schools' }).getAttribute('aria-current'), 'page');

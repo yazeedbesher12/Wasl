@@ -40,8 +40,7 @@
 .platform-school-link:hover { color: var(--ds-brand); text-decoration: underline; }
 .platform-school-link .ds-icon-tile { inline-size: 2rem; block-size: 2rem; }
 .platform-school-link .ds-icon { inline-size: 1rem; block-size: 1rem; }
-.platform-row-actions { gap: .25rem; }
-.platform-row-actions .ds-button-quiet { padding-inline: .35rem; }
+.platform-full-name { color: var(--ds-brand); margin-inline-start: var(--ds-space-2); text-decoration: underline; text-underline-offset: .16em; }
 .platform-filters { display: grid; grid-template-columns: minmax(10rem, 22rem) auto minmax(9rem, 12rem) auto auto; justify-content: start; align-items: end; gap: var(--ds-space-2); padding: 0 var(--ds-space-5) var(--ds-space-4); }
 .platform-search-tools { display: contents; }
 .platform-filters .ds-button { min-height: 2.7rem; }

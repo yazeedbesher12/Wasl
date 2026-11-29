@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_LOCALE, isArabicSchoolName, preferredLocale, schoolEnglishName, type SchoolSummaryDto, type SchoolUpdate, type UserDto } from '@wasl/shared';
-import { ActionLink, Breadcrumbs, Button, Feedback, Icon, Metric, PageHeader, SelectField, Surface, TextField } from '@/components/design-system';
+import { ActionLink, Breadcrumbs, Button, ClampedText, Feedback, Icon, Metric, PageHeader, SelectField, Surface, TextField } from '@/components/design-system';
 import { client, useApiSession } from '@/components/connected/session';
 import { corruptArabic, displaySchoolName, schoolPath, type CopyKey } from '@/lib/platform/copy';
 import { SchoolActions, SchoolStatus } from './schools';
@@ -15,7 +15,7 @@ export function LanguageOptions() {
 }
 function SchoolTrail({ directory, school, editing = false }: { directory: string; school?: SchoolSummaryDto; editing?: boolean }) {
   const { t, locale } = usePlatformLanguage();
-  const name = school ? <bdi>{displaySchoolName(school, locale)}</bdi> : t('create');
+  const name = school ? <ClampedText text={displaySchoolName(school, locale)} lines={1} /> : t('create');
   return <Breadcrumbs label={t('breadcrumbs')} items={[
     { title: t('overview'), href: '/admin' }, { title: t('schools'), href: directory },
     { title: name, href: editing && school ? schoolPath(school.id, directory) : undefined },
@@ -104,11 +104,12 @@ export function SchoolDetails({ id, directory }: { id: string; directory: string
   return <>
     <SchoolTrail school={school} directory={directory} />
     <BackLink href={directory} />
-    <PageHeader title={<bdi>{displaySchoolName(school, locale)}</bdi>} description={<SchoolStatus active={school.active} />}
+    <PageHeader title={<ClampedText text={displaySchoolName(school, locale)} />}
+      description={<><SchoolStatus active={school.active} /> <a className="platform-full-name" href="#school-information">{t('fullSchoolName')}</a></>}
       actions={<SchoolActions school={school} directory={directory} onChange={() => setVersion(value => value + 1)} />} />
     <div className="platform-detail-grid">
       <div className="platform-stack">
-        <Surface title={t('schoolProfile')}>
+        <Surface title={t('schoolProfile')} id="school-information">
           <div className="ds-surface-body">
             {invalidArabic && <Feedback tone="warning">{t('corrupted')}</Feedback>}
             <dl className="platform-details">

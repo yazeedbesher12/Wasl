@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useId, useRef } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, RefObject, SelectHTMLAttributes } from 'react';
 
 const paths = {
   dashboard: 'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
@@ -11,7 +12,7 @@ const paths = {
   users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.87 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M16 3.2a4 4 0 0 1 0 7.6',
   plus: 'M12 5v14 M5 12h14',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M16 16l4 4',
-  next: 'm9 18 6-6-6-6', back: 'm12 19-7-7 7-7 M5 12h14',
+  next: 'm9 18 6-6-6-6', previous: 'm15 18-6-6 6-6', back: 'm12 19-7-7 7-7 M5 12h14',
   menu: 'M4 6h16 M4 12h16 M4 18h16', close: 'm6 6 12 12 M18 6 6 18',
   check: 'm5 12 4 4L19 6', paused: 'M9 6v12 M15 6v12',
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M2 12h20 M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z',
@@ -36,6 +37,14 @@ export function ActionLink({ href, children, variant = 'secondary', className = 
   return <Link className={`${buttonClass(variant)} ${className}`} href={href}>{children}</Link>;
 }
 
+export function ActionGroup({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
+  return <div className={compact ? 'ds-actions ds-actions-compact' : 'ds-actions'}>{children}</div>;
+}
+
+export function ClampedText({ text, lines = 2 }: { text: string; lines?: 1 | 2 }) {
+  return <bdi className={`ds-clamped-text ds-clamped-${lines}`} title={text}>{text}</bdi>;
+}
+
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return <header className="ds-page-header"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="ds-actions">{actions}</div>}</header>;
 }
@@ -44,8 +53,8 @@ export function Breadcrumbs({ label, items }: { label: string; items: { title: R
     <li key={index}>{index > 0 && <Icon name="next" />}{href ? <Link href={href}>{title}</Link> : <span aria-current="page">{title}</span>}</li>)}</ol></nav>;
 }
 
-export function Surface({ title, description, actions, children, className = '' }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`ds-surface ${className}`}>
+export function Surface({ title, description, actions, children, className = '', id }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  return <section className={`ds-surface ${className}`} id={id} tabIndex={id ? -1 : undefined}>
     {(title || description || actions) && <header className="ds-surface-head"><div>{title && <h2>{title}</h2>}{description && <p>{description}</p>}</div>{actions}</header>}
     {children}
   </section>;
@@ -99,17 +108,19 @@ export function Dialog({ title, closeLabel, onClose, busy = false, drawer = fals
     {children}
   </dialog>;
 }
-export function Table({ label, columns, children, className = '' }: { label: string; columns: string[]; children: ReactNode; className?: string }) {
-  return <div className={`ds-table-region ${className}`} role="region" aria-label={label} tabIndex={0}><table role="table">
+export function Table({ label, columns, children, className = '', density = 'regular' }: { label: string; columns: string[]; children: ReactNode; className?: string; density?: 'regular' | 'compact' }) {
+  return <div className={`ds-table-region ${className}`} data-density={density} role="region" aria-label={label} tabIndex={0}><table role="table">
     <thead role="rowgroup"><tr role="row">{columns.map(column => <th key={column} scope="col" role="columnheader">{column}</th>)}</tr></thead><tbody role="rowgroup">{children}</tbody>
   </table></div>;
 }
 
-export function Pagination({ label, summary, previous, next }: { label: string; summary: string; previous: { label: string; href?: string }; next: { label: string; href?: string } }) {
-  return <nav className="ds-pagination" aria-label={label}><span>{summary}</span><div className="ds-actions">
-    {previous.href ? <ActionLink href={previous.href}>{previous.label}</ActionLink> : <Button disabled>{previous.label}</Button>}
-    {next.href ? <ActionLink href={next.href}>{next.label}</ActionLink> : <Button disabled>{next.label}</Button>}
-  </div></nav>;
+export function Pagination({ label, summary, previous, next }: { label: string; summary: ReactNode; previous: { label: string; href?: string }; next: { label: string; href?: string } }) {
+  const backward = <><Icon name="previous" />{previous.label}</>;
+  const forward = <>{next.label}<Icon name="next" /></>;
+  return <nav className="ds-pagination" aria-label={label}><div className="ds-pagination-summary" role="status">{summary}</div><ActionGroup>
+    {previous.href ? <ActionLink href={previous.href}>{backward}</ActionLink> : <Button disabled>{backward}</Button>}
+    {next.href ? <ActionLink href={next.href}>{forward}</ActionLink> : <Button disabled>{forward}</Button>}
+  </ActionGroup></nav>;
 }
 
 export function Metric({ label, value, icon, tone = 'brand' }: { label: string; value: ReactNode; icon: IconName; tone?: 'brand' | 'success' | 'warning' }) {
@@ -122,12 +133,38 @@ export function SideNavigation({ label, items }: { label: string; items: { href:
     aria-current={item.active ? 'page' : undefined}><Icon name={item.icon} />{item.label}</Link>)}</nav>;
 }
 
-export function Workspace({ navigation, header, children, skipLabel }: { navigation: ReactNode; header: ReactNode; children: ReactNode; skipLabel: string }) {
+function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | null>; pageParam?: string }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const page = pageParam ? params.get(pageParam) ?? '1' : '';
+  const url = pathname + '?' + params.toString();
+  const previous = useRef<{ pathname: string; page: string } | undefined>(undefined);
+  const historyLocation = useRef<string | null>(null);
+  useEffect(() => {
+    const markHistoryNavigation = () => { historyLocation.current = window.location.pathname + window.location.search; };
+    window.addEventListener('popstate', markHistoryNavigation);
+    return () => window.removeEventListener('popstate', markHistoryNavigation);
+  }, []);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = { pathname, page };
+    const isHistoryNavigation = historyLocation.current === window.location.pathname + window.location.search;
+    historyLocation.current = null;
+    if (!from || isHistoryNavigation || window.location.hash || (from.pathname === pathname && from.page === page)) return;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    main.current?.focus({ preventScroll: true });
+  }, [main, page, pathname, url]);
+  return null;
+}
+
+export function Workspace({ navigation, header, children, skipLabel, pageParam }: { navigation: ReactNode; header: ReactNode; children: ReactNode; skipLabel: string; pageParam?: string }) {
+  const main = useRef<HTMLElement>(null);
   return <div className="ds-workspace">
+    <Suspense fallback={null}><WorkspaceScroll main={main} pageParam={pageParam} /></Suspense>
     <a className="ds-skip" href="#workspace-content">{skipLabel}</a>
     <aside className="ds-sidebar">{navigation}</aside>
     <div className="ds-frame"><header className="ds-topbar">{header}</header>
-      <main className="ds-content" id="workspace-content" tabIndex={-1}>{children}</main>
+      <main ref={main} className="ds-content" id="workspace-content" tabIndex={-1}>{children}</main>
     </div>
   </div>;
 }

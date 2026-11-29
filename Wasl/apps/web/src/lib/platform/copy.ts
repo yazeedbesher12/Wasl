@@ -1,4 +1,4 @@
-import { commonMessages, type Locale } from '@wasl/shared';
+import { commonMessages, formatSchoolNumber, type Locale } from '@wasl/shared';
 
 export { isCorruptedArabicName as corruptArabic, localizedSchoolName as displaySchoolName } from '@wasl/shared';
 
@@ -67,10 +67,11 @@ const copy = {
   pageUnavailableBody: ['The directory may have changed. Return to the last available page.', 'ربما تغيّر الدليل. عُد إلى آخر صفحة متاحة.'],
   lastPage: ['Last available page', 'آخر صفحة متاحة'],
   of: ['of', 'من'],
-  results: ['schools', 'مدارس'],
+  showing: ['Showing', 'عرض'],
   back: ['Back to schools', 'العودة إلى المدارس'],
   backToSchool: ['Back to school', 'العودة إلى المدرسة'],
   schoolProfile: ['School profile', 'ملف المدرسة'],
+  fullSchoolName: ['View full school name', 'عرض اسم المدرسة كاملًا'],
   create: ['Create school', 'إنشاء مدرسة'],
   editSchool: ['Edit school', 'تعديل المدرسة'],
   createDescription: ['Enter the school details. New schools are active when created.', 'أدخل بيانات المدرسة. تكون المدارس الجديدة نشطة عند إنشائها.'],
@@ -125,6 +126,19 @@ const copy = {
 export type CopyKey = keyof typeof copy;
 export function translation(locale: Locale) {
   return (key: CopyKey) => copy[key][locale === 'ar' ? 1 : 0];
+}
+
+export function schoolResultCount(locale: Locale, total: number) {
+  const count = formatSchoolNumber(locale, total);
+  const category = new Intl.PluralRules(locale === 'ar' ? 'ar-PS' : 'en-GB').select(total);
+  if (locale === 'en') return category === 'one' ? `${count} school` : `${count} schools`;
+  switch (category) {
+    case 'zero': return 'لا توجد مدارس';
+    case 'one': return 'مدرسة واحدة';
+    case 'two': return 'مدرستان';
+    case 'few': return `${count} مدارس`;
+    default: return `${count} مدرسة`;
+  }
 }
 
 export function requestMessage(error: unknown): CopyKey {

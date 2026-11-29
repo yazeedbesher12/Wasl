@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { SchoolSummaryDto } from '@wasl/shared';
-import { ActionLink, Badge, Button, Dialog, EmptyState, Icon, Metric, PageHeader, Pagination, SelectField, Surface, Table, TextField } from '@/components/design-system';
+import { ActionGroup, ActionLink, Badge, Button, ClampedText, Dialog, EmptyState, Icon, Metric, PageHeader, Pagination, SelectField, Surface, Table, TextField } from '@/components/design-system';
 import { client } from '@/components/connected/session';
-import { directoryPath, displaySchoolName, schoolPath } from '@/lib/platform/copy';
+import { directoryPath, displaySchoolName, schoolPath, schoolResultCount } from '@/lib/platform/copy';
 import { MutationError, RequestState, useLoad, useMutation, usePlatformLanguage } from './state';
 
 const PAGE_SIZE = 10;
@@ -31,7 +31,7 @@ export function SchoolActions({ school, directory, onChange, showView = false }:
   const { run, busy, error, clear } = useMutation();
   const action = school.active ? 'suspend' : 'reactivate';
   const name = displaySchoolName(school, locale);
-  return <div className="ds-actions platform-row-actions">
+  return <ActionGroup compact={showView}>
     {showView && <ActionLink variant="quiet" href={schoolPath(school.id, directory)}>{t('view')}<span className="sr-only"> {name}</span></ActionLink>}
     <ActionLink variant={showView ? 'quiet' : 'primary'} href={schoolPath(school.id, directory, true)}>{!showView && <Icon name="edit" />}{t('edit')}<span className="sr-only"> {name}</span></ActionLink>
     <Button variant={showView ? 'quiet' : 'secondary'} onClick={() => { clear(); setConfirm(true); }}>{t(action)}<span className="sr-only"> {name}</span></Button>
@@ -47,17 +47,17 @@ export function SchoolActions({ school, directory, onChange, showView = false }:
         }}>{busy ? t('saving') : t(action)}</Button>
       </div>
     </Dialog>}
-  </div>;
+  </ActionGroup>;
 }
 
 function SchoolsTable({ rows, directory = directoryPath, recent = false, onChange }: { rows: SchoolSummaryDto[]; directory?: string; recent?: boolean; onChange: () => void }) {
   const { t, locale, date, number } = usePlatformLanguage();
   const columns = recent ? [t('school'), t('status'), t('dateAdded')] :
     [t('school'), t('status'), t('teachers'), t('students'), t('dateAdded'), t('actions')];
-  return <Table label={t(recent ? 'recent' : 'schoolDirectory')} columns={columns} className={recent ? '' : 'platform-directory-table'}>{rows.map(school => {
+  return <Table label={t(recent ? 'recent' : 'schoolDirectory')} columns={columns} className={recent ? '' : 'platform-directory-table'} density="compact">{rows.map(school => {
     const name = displaySchoolName(school, locale);
     return <tr role="row" key={school.id}>
-      <th scope="row" role="rowheader"><Link className="platform-school-link" href={schoolPath(school.id, directory)}><span className="ds-icon-tile"><Icon name="school" /></span><bdi>{name}</bdi></Link></th>
+      <th scope="row" role="rowheader"><Link className="platform-school-link" href={schoolPath(school.id, directory)}><span className="ds-icon-tile"><Icon name="school" /></span><ClampedText text={name} /></Link></th>
       <td role="cell" data-label={t('status')}><SchoolStatus active={school.active} /></td>
       {!recent && <><td role="cell" data-label={t('teachers')}>{number(school.teacherCount)}</td><td role="cell" data-label={t('students')}>{number(school.studentCount)}</td></>}
       <td role="cell" data-label={t('dateAdded')}><time dateTime={school.createdAt}>{date(school.createdAt)}</time></td>
@@ -124,7 +124,7 @@ export function Dashboard() {
 }
 
 export function SchoolsDirectory() {
-  const { t, number } = usePlatformLanguage();
+  const { t, number, locale } = usePlatformLanguage();
   const router = useRouter();
   const params = useSearchParams();
   const search = (params.get('search') ?? '').trim().slice(0, 200);
@@ -171,7 +171,11 @@ export function SchoolsDirectory() {
           actions={<ActionLink href={search || active ? listPath(1, '', '', limit) : create}>{t(search || active ? 'clear' : 'add')}</ActionLink>} /> : <>
           <SchoolsTable rows={data.items} directory={directory} onChange={retry} />
           <Pagination label={t('pagination')}
-            summary={`${t('page')} ${number(page)} ${t('of')} ${number(pages)} · ${number(data.total)} ${t('results')}`}
+            summary={<>
+              <span>{t('page')} {number(page)} {t('of')} {number(pages)}</span>
+              <span>{t('showing')} <bdi dir="ltr">{number((page - 1) * limit + 1)}–{number((page - 1) * limit + data.items.length)}</bdi></span>
+              <span>{schoolResultCount(locale, data.total)}</span>
+            </>}
             previous={{ label: t('previous'), href: page > 1 ? listPath(page - 1, search, active, limit) : undefined }}
             next={{ label: t('next'), href: page < pages ? listPath(page + 1, search, active, limit) : undefined }} />
         </>}
