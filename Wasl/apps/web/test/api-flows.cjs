@@ -5,6 +5,7 @@ const { mkdtemp, rm, mkdir } = require('node:fs/promises');
 const path = require('node:path');
 const net = require('node:net');
 const { chromium } = require('playwright');
+const { verifySchoolAdmin } = require('./school-admin-flows.cjs');
 const root = path.resolve(__dirname, '../../..');
 const password = randomBytes(20).toString('base64url');
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -277,6 +278,11 @@ async function main() {
       (url) => !url.pathname.endsWith('/new') && !url.pathname.endsWith('/edit'),
     );
   }
+  if (process.argv.includes('--school-admin-only')) {
+    const admin = await signIn('admin1@wasl.test');
+    await verifySchoolAdmin(admin.page, base, { artifactRoot: process.env.WASL_TEST_ARTIFACTS });
+    return;
+  }
   const teacher = await signIn('teacher1@wasl.test');
   const student = await signIn('student1@wasl.test', 390);
   const parent = await signIn('parent@wasl.test');
@@ -488,6 +494,7 @@ async function main() {
     endDate: '2028-06-30',
   });
   await admin.page.getByText('Connected next year', { exact: true }).first().waitFor();
+  await verifySchoolAdmin(admin.page, base);
   await activate(platform);
   const platformPage = platform.page;
   const arabicOnlyName = 'مدرسة وادي التين الأساسية ' + 'ع'.repeat(155);

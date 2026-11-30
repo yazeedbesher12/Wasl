@@ -18,8 +18,10 @@ Out of scope unless the supervisor asks: live video classes (we link to Zoom or 
 
 New web surfaces opt in by rendering a `.ds-root` with the active `lang` and
 `dir`, then importing `apps/web/src/components/design-system/theme.css` from
-their route layout. The Platform Administrator layout is the first adopter.
-Existing roles retain their styles and shared session behavior until migrated.
+their route layout. The Platform Administrator layout established these
+patterns, and the [School Administrator workspace](school-admin-web.md) reuses
+them for academic and people management. Other roles retain their existing
+styles and shared session behavior until migrated.
 
 | Convention | Usage |
 | --- | --- |

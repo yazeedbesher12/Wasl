@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useRef } from 'react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, RefObject, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, RefObject, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const paths = {
   dashboard: 'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
@@ -74,17 +74,25 @@ export function EmptyState({ icon = 'search', title, description, actions }: { i
 }
 
 type FieldProps = { label: string; hint?: string; error?: string };
-export function TextField({ label, hint, error, ...input }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+export function TextField({ label, hint, error, ...input }: FieldProps & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const id = useId();
   return <div className="ds-field"><label htmlFor={id}>{label}</label>
     <input {...input} id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? id + '-description' : undefined} />
     {(hint || error) && <small id={id + '-description'} className={error ? 'ds-field-error' : ''}>{error ?? hint}</small>}
   </div>;
 }
-export function SelectField({ label, hint, children, ...select }: Omit<FieldProps, 'error'> & SelectHTMLAttributes<HTMLSelectElement>) {
+export function SelectField({ label, hint, error, children, ...select }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
-  return <div className="ds-field"><label htmlFor={id}>{label}</label><select {...select} id={id} aria-describedby={hint ? id + '-description' : undefined}>{children}</select>
-    {hint && <small id={id + '-description'}>{hint}</small>}
+  return <div className="ds-field"><label htmlFor={id}>{label}</label><select {...select} id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? id + '-description' : undefined}>{children}</select>
+    {(hint || error) && <small id={id + '-description'} className={error ? 'ds-field-error' : ''}>{error ?? hint}</small>}
+  </div>;
+}
+
+export function TextAreaField({ label, hint, error, ...input }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return <div className="ds-field"><label htmlFor={id}>{label}</label>
+    <textarea {...input} id={id} aria-invalid={error ? true : undefined} aria-describedby={hint || error ? id + '-description' : undefined} />
+    {(hint || error) && <small id={id + '-description'} className={error ? 'ds-field-error' : ''}>{error ?? hint}</small>}
   </div>;
 }
 
@@ -128,9 +136,19 @@ export function Metric({ label, value, icon, tone = 'brand' }: { label: string; 
     <dl><dt>{label}</dt><dd>{value}</dd></dl></div>;
 }
 
-export function SideNavigation({ label, items }: { label: string; items: { href: string; label: string; icon: IconName; active: boolean }[] }) {
-  return <nav className="ds-nav" aria-label={label}>{items.map(item => <Link href={item.href} key={item.href}
-    aria-current={item.active ? 'page' : undefined}><Icon name={item.icon} />{item.label}</Link>)}</nav>;
+type NavigationItem = { href: string; label: string; icon: IconName; active: boolean };
+type NavigationGroup = { label: string; items: NavigationItem[]; expandable?: boolean };
+export function SideNavigation({ label, items, groups, onNavigate }: {
+  label: string; items?: NavigationItem[]; groups?: NavigationGroup[]; onNavigate?: () => void;
+}) {
+  const links = (items: NavigationItem[]) => items.map(item => <Link href={item.href} key={item.href} onClick={onNavigate}
+    aria-current={item.active ? 'page' : undefined}><Icon name={item.icon} />{item.label}</Link>);
+  return <nav className="ds-nav" aria-label={label}>
+    {items && links(items)}
+    {groups?.map(group => group.expandable ? <details key={group.label} open={group.items.some(item => item.active) || undefined}>
+      <summary>{group.label}</summary><div className="ds-nav">{links(group.items)}</div>
+    </details> : <div key={group.label}>{links(group.items)}</div>)}
+  </nav>;
 }
 
 function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | null>; pageParam?: string }) {

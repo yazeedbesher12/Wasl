@@ -109,8 +109,9 @@
 .ds-pagination .ds-icon { inline-size: .9rem; block-size: .9rem; }
 .ds-field { display: grid; align-content: start; gap: .35rem; min-width: 0; color: var(--ds-ink); font-size: .875rem; font-weight: 650; }
 .ds-field > label { display: block; font: inherit; }
-.ds-root .ds-field :is(input,select) { min-height: 2.7rem; border: 1px solid var(--ds-control-line); border-radius: var(--ds-control); color: var(--ds-ink); background: var(--ds-surface); font: inherit; font-weight: 400; }
-.ds-root .ds-field input[aria-invalid="true"] { border-color: var(--ds-danger); }
+.ds-root .ds-field :is(input,select,textarea) { min-height: 2.7rem; border: 1px solid var(--ds-control-line); border-radius: var(--ds-control); color: var(--ds-ink); background: var(--ds-surface); font: inherit; font-weight: 400; }
+.ds-root .ds-field :is(input,select,textarea)[aria-invalid="true"] { border-color: var(--ds-danger); }
+.ds-root .ds-field textarea { resize: vertical; }
 .ds-field small { color: var(--ds-muted); }
 .ds-field .ds-field-error { color: var(--ds-danger); }
 .ds-root .ds-field input[readonly] { background: var(--ds-soft); }
