@@ -6,6 +6,7 @@ const path = require('node:path');
 const net = require('node:net');
 const { chromium } = require('playwright');
 const { verifySchoolAdmin } = require('./school-admin-flows.cjs');
+const { reviewTeacherWorkspace } = require('./teacher-flows.cjs');
 const root = path.resolve(__dirname, '../../..');
 const password = randomBytes(20).toString('base64url');
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -278,6 +279,11 @@ async function main() {
       (url) => !url.pathname.endsWith('/new') && !url.pathname.endsWith('/edit'),
     );
   }
+  async function confirmTeacher(page, action) {
+    await page.getByRole('button', { name: action, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click();
+  }
+  const recordId = (page) => new URL(page.url()).pathname.split('/').pop();
   if (process.argv.includes('--school-admin-only')) {
     const admin = await signIn('admin1@wasl.test');
     await verifySchoolAdmin(admin.page, base, { artifactRoot: process.env.WASL_TEST_ARTIFACTS });
@@ -342,6 +348,25 @@ async function main() {
   await teacher.page.evaluate(() =>
     localStorage.setItem('wasl.platform-demo.v1', 'preserve-this-existing-demo-document'),
   );
+  await teacher.page.goto(base + '/teacher/classes');
+  await teacher.page.getByRole('link', { name: 'Mathematics', exact: true }).click();
+  await teacher.page.locator('#roster').getByText('آدم خليل', { exact: true }).waitFor();
+  await teacher.page.getByRole('link', { name: 'Add unit', exact: true }).click();
+  await save(teacher.page, {
+    title: 'وحدة التكامل التعليمي', order: '3',
+  });
+  const unitId = recordId(teacher.page);
+  await teacher.page.goto(base + '/teacher/lessons/new?unitId=' + unitId);
+  await save(teacher.page, { title: 'الدرس التطبيقي في الرياضيات', body: 'نشاط صفّي يستخدم موارد التعلّم.', order: '1' });
+  const lessonId = recordId(teacher.page);
+  await teacher.page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await save(teacher.page, { body: 'نشاط دراسي منشور بعد المراجعة.' });
+  await teacher.page.goto(base + '/teacher/banks/new');
+  await save(teacher.page, { name: 'بنك أسئلة الرياضيات التطبيقية', subjectId: id(404) });
+  const bankId = recordId(teacher.page);
+  await teacher.page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await save(teacher.page, { name: 'بنك الرياضيات للتقييم' });
+  console.log('PASS teacher class and roster, contextual unit, lesson editing and question bank editing');
   await activate(teacher);
   await teacher.page.goto(base + '/teacher/questions/new');
   await save(teacher.page, {
@@ -350,7 +375,10 @@ async function main() {
     type: 'ESSAY',
     points: '5',
   });
-  const questionId = teacher.page.url().split('/').pop();
+  const questionId = recordId(teacher.page);
+  await teacher.page.goto(base + '/teacher/questions/new?bank=' + id(701));
+  await save(teacher.page, { text: 'Attach your completed worksheet', type: 'FILE_UPLOAD', points: '2' });
+  const fileQuestionId = recordId(teacher.page);
   await activate(teacher);
   await teacher.page.goto(base + '/teacher/assessments/new');
   await save(teacher.page, {
@@ -359,17 +387,19 @@ async function main() {
     type: 'ASSIGNMENT',
     instructions: 'Answer using the real API.',
   });
-  const assessmentId = teacher.page.url().split('/').pop();
+  const assessmentId = recordId(teacher.page);
   await teacher.page
     .locator('.learning-row')
     .filter({ hasText: 'Explain the real API integration' })
     .getByRole('button', { name: 'Add question', exact: true })
     .click();
+  await teacher.page.locator('.learning-row').filter({ hasText: 'Attach your completed worksheet' })
+    .getByRole('button', { name: 'Add question', exact: true }).click();
   await teacher.page
     .getByRole('button', { name: 'Save assessment questions', exact: true })
     .click();
   await teacher.page.getByRole('button', { name: 'Publish', exact: true }).waitFor();
-  await teacher.page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await confirmTeacher(teacher.page, 'Publish');
   await teacher.page.getByText('Open', { exact: true }).waitFor();
   console.log(
     'PASS teacher question creation, assessment authoring, question selection and publication',
@@ -378,6 +408,8 @@ async function main() {
   await student.page.goto(base + '/student/tasks/' + assessmentId);
   const answer = student.page.locator(`textarea[name="answer-${questionId}"]`);
   await answer.fill('My saved API answer');
+  await student.page.locator('input[type=file]').setInputFiles({ name: 'student-worksheet.pdf', mimeType: 'application/pdf', buffer: testPdf });
+  await student.page.getByRole('button', { name: 'student-worksheet.pdf', exact: true }).waitFor();
   await student.page.getByRole('button', { name: 'Save answer draft', exact: true }).click();
   await student.page.getByText('Saved.', { exact: true }).waitFor();
   await activate(student);
@@ -396,23 +428,33 @@ async function main() {
   await student.page.getByText('Result not released yet.', { exact: false }).waitFor();
   console.log('PASS student draft save/resume, final submission and hidden unreleased result');
   await activate(teacher);
+  await teacher.page.goto(base + '/teacher/notifications?read=unread');
+  await teacher.page.getByRole('link', { name: 'Submission received', exact: true }).first().click();
+  await teacher.page.getByRole('link', { name: 'Open related record', exact: true }).waitFor();
+  const notificationId = recordId(teacher.page);
+  await teacher.page.getByRole('button', { name: 'Mark as read', exact: true }).click();
+  await teacher.page.getByText('Read', { exact: true }).waitFor();
   await teacher.page.goto(base + '/teacher/assessments/' + assessmentId);
-  await teacher.page.getByRole('button', { name: 'Close', exact: true }).click();
+  await confirmTeacher(teacher.page, 'Close');
   await teacher.page.getByText('Closed', { exact: true }).waitFor();
   await activate(teacher);
   await teacher.page.goto(base + '/teacher/submissions/' + submissionId);
+  const attachment = teacher.page.waitForEvent('download');
+  await teacher.page.getByRole('button', { name: 'Download answer file', exact: true }).click();
+  assert.deepEqual(await require('node:fs/promises').readFile(await (await attachment).path()), testPdf);
   await teacher.page.locator(`input[name="score-${questionId}"]`).fill('4');
+  await teacher.page.locator(`input[name="score-${fileQuestionId}"]`).fill('2');
   await teacher.page
     .getByLabel('Feedback for the student')
     .fill('Reviewed through the connected UI.');
   await teacher.page.getByRole('button', { name: 'Save grading', exact: true }).click();
-  await teacher.page.getByText('Saved.', { exact: true }).waitFor();
+  await teacher.page.getByText('Changes saved.', { exact: true }).waitFor();
   await activate(student);
   await student.page.reload();
   await student.page.getByText('Result not released yet.', { exact: false }).waitFor();
   await activate(teacher);
   await teacher.page.goto(base + '/teacher/assessments/' + assessmentId);
-  await teacher.page.getByRole('button', { name: 'Release results', exact: true }).click();
+  await confirmTeacher(teacher.page, 'Release results');
   await teacher.page.getByText('Results released', { exact: true }).waitFor();
   await activate(student);
   await student.page.goto(base + '/student/results');
@@ -433,17 +475,20 @@ async function main() {
   await activate(teacher);
   await teacher.page.goto(base + '/teacher/resources/new');
   await teacher.page.locator('[name=title]').fill('Connected worksheet');
-  await teacher.page.locator('[name=lessonId]').selectOption(id(409));
+  await teacher.page.locator('[name=lessonId]').selectOption(lessonId);
   await teacher.page.locator('[name=type]').selectOption('FILE');
   await teacher.page
     .locator('input[type=file]')
     .setInputFiles({ name: 'worksheet.pdf', mimeType: 'application/pdf', buffer: testPdf });
   await teacher.page.getByRole('button', { name: 'Save', exact: true }).click();
   await teacher.page.waitForURL((url) => !url.pathname.endsWith('/new'));
-  const resourceId = teacher.page.url().split('/').pop();
+  const resourceId = recordId(teacher.page);
+  const teacherDownload = teacher.page.waitForEvent('download');
+  await teacher.page.getByRole('button', { name: 'Download file', exact: true }).click();
+  assert.deepEqual(await require('node:fs/promises').readFile(await (await teacherDownload).path()), testPdf);
   await activate(teacher);
-  await teacher.page.goto(base + '/teacher/lessons/' + id(409));
-  await teacher.page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await teacher.page.goto(base + '/teacher/lessons/' + lessonId);
+  await confirmTeacher(teacher.page, 'Publish');
   await teacher.page.getByText('Published', { exact: true }).waitFor();
   await activate(student);
   await student.page.goto(base + '/student/resources/' + resourceId);
@@ -467,7 +512,8 @@ async function main() {
     body: 'Real published content',
     sectionSubjectId: id(405),
   });
-  await teacher.page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const announcementId = recordId(teacher.page);
+  await confirmTeacher(teacher.page, 'Publish');
   await teacher.page.getByText('Published', { exact: true }).waitFor();
   await activate(student);
   await student.page.goto(base + '/student/announcements');
@@ -477,6 +523,13 @@ async function main() {
   await student.page.getByRole('button', { name: 'Mark all read', exact: true }).click();
   await student.page.getByText('Saved.', { exact: true }).waitFor();
   console.log('PASS announcement publication and notification read state');
+  const secondaryAdministrator = await signIn('admin2@wasl.test');
+  assert.equal((await browserJson(secondaryAdministrator.page, 'memberships', {email:'teacher1@wasl.test',role:'TEACHER'})).status, 201);
+  await activate(teacher);
+  await reviewTeacherWorkspace(teacher.page, base, {
+    classId:id(405), secondarySchool:id(2), unitId,lessonId,bankId,questionId,assessmentId,submissionId,resourceId,announcementId,notificationId,
+    artifactRoot: process.env.WASL_TEST_ARTIFACTS && path.join(process.env.WASL_TEST_ARTIFACTS,'teacher'),
+  });
   await activate(admin);
   await admin.page.goto(base + '/school/users/new');
   await save(admin.page, {
