@@ -45,16 +45,21 @@ export class AuthService {
     });
   }
   async refresh(token: string) {
-    return this.storage.run(identityScope, async r => {
+    const issued = await this.storage.run(identityScope, async r => {
       const tokenHash = digest(token);
       const saved = await r.authentication.refreshByHash(tokenHash);
-      if (!saved || saved.revokedAt || saved.expiresAt <= new Date()) throw invalid();
+      // Reuse of an already-rotated token means it was copied: end the whole session family.
+      // Return instead of throwing so the revocation commits with this transaction.
+      if (saved?.revokedAt) { await r.authentication.revokeFamily(saved.familyId, saved.userId, new Date()); return null; }
+      if (!saved || saved.expiresAt <= new Date()) throw invalid();
       const selected = await activeMembership(r, saved.userId, this.refreshMembership(token));
       const user = await r.identity.personById(saved.userId); if (!user?.active) throw invalid();
       if (!await r.authentication.claimFamily(saved.familyId, saved.userId)) throw invalid();
       if (!await r.authentication.consumeRefresh(tokenHash, new Date())) throw invalid();
       return this.issue(r, user.id, user.email, selected, saved.familyId);
     });
+    if (!issued) throw invalid();
+    return issued;
   }
   async logout(token: string) {
     await this.storage.run(identityScope, async r => {
