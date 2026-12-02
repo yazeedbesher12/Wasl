@@ -14,6 +14,7 @@ export interface MembershipDto {
   id?: string;
   schoolId: string | null;
   schoolName: string | null;
+  schoolNameAr?: string | null;
   role: Role;
 }
 
@@ -52,3 +53,4 @@ export * from './client';
 export * from './foundation';
 export * from './assessment';
 export * from './communication';
+export * from './localization';

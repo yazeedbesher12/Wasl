@@ -15,10 +15,13 @@ export const QUESTION_TYPES = ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER', 
 export type QuestionType = typeof QUESTION_TYPES[number];
 export interface Page<T> { items: T[]; total: number; page: number; limit: number }
 export interface ListQuery { page?: number; limit?: number; search?: string; sort?: 'name' | 'id'; order?: 'asc' | 'desc'; active?: 'true' | 'false'; role?: SchoolRole; status?: EnrollmentStatus | LinkStatus; academicYearId?: string; sectionId?: string }
-export interface SchoolDto { id: string; name: string; nameAr: string | null; locale: Locale; active: boolean; createdAt: string }
+export interface SchoolDto { id: string; name: string; nameAr: string | null; nameEn?: string | null; locale: Locale; active: boolean; createdAt: string }
 export interface SchoolSummaryDto extends SchoolDto { studentCount: number; teacherCount: number }
-export interface SchoolCreate { name: string; nameAr?: string | null; locale?: Locale }
-export interface SchoolUpdate { name?: string; nameAr?: string | null; locale?: Locale; active?: boolean }
+export type SchoolCreate = { locale?: Locale } & (
+  { name: string; nameAr?: string | null; nameEn?: never } |
+  { name?: never; nameAr: string; nameEn?: string | null }
+);
+export interface SchoolUpdate { name?: string; nameAr?: string | null; nameEn?: string | null; locale?: Locale; active?: boolean }
 export interface UserDto { id: string; email: string; fullName: string; preferredLanguage: Locale; active: boolean; createdAt: string }
 export interface UserCreate { email: string; fullName: string; password: string; preferredLanguage?: Locale; role: SchoolRole }
 export interface ProfileUpdate { fullName?: string; preferredLanguage?: Locale }

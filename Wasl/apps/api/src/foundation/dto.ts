@@ -40,8 +40,9 @@ export class QuestionListDto extends ListDto {
 }
 export class ChildQueryDto { @ApiPropertyOptional() @IsOptional() @IsUUID() schoolId?: string; }
 export class CreateSchoolDto {
-  @ApiProperty() @Trim() @IsString() @Length(2, 200) name: string;
+  @ApiPropertyOptional({ description: 'Legacy canonical name. Use nameAr and optional nameEn for Arabic-first creation.' }) @ValidateIf((_, value) => value !== undefined) @Trim() @IsString() @Length(2, 200) name?: string;
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @Trim() @IsString() @MaxLength(200) nameAr?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @Trim() @IsString() @Length(2, 200) nameEn?: string | null;
   @ApiPropertyOptional({ enum: ['ar', 'en'] }) @ValidateIf((_, value) => value !== undefined) @IsIn(['ar', 'en']) locale?: Locale;
 }
 export class UpdateSchoolDto extends PartialType(CreateSchoolDto, { skipNullProperties: false }) {

@@ -1,0 +1,52 @@
+
+.school-admin .ds-sidebar { gap: var(--ds-space-4); }
+.school-auth { margin-inline: auto; max-inline-size: 42rem; padding: var(--ds-space-8); }
+.school-brand { display: flex; align-items: center; gap: var(--ds-space-3); color: var(--ds-ink); }
+.school-brand > span { display: grid; place-items: center; flex: 0 0 2.4rem; block-size: 2.4rem; background: var(--ds-brand); color: white; border-radius: var(--ds-control); font: 700 1.3rem var(--ds-font-ar); }
+.school-brand small { display: block; color: var(--ds-muted); font-weight: 400; }
+.school-nav details { border-block-start: 1px solid var(--ds-line); padding-block: var(--ds-space-1); }
+.school-nav summary { color: var(--ds-muted); cursor: pointer; font-weight: 650; padding: .35rem .55rem; }
+.school-nav a { padding-block: .45rem; }
+.school-sidebar-footer { margin-block-start: auto; }
+.school-header-start, .school-header-actions { display: flex; align-items: center; gap: var(--ds-space-2); min-inline-size: 0; }
+.school-header-start { flex: 1 1 0%; }
+.school-header-start > bdi, .school-identity > bdi { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.school-header-start > bdi { font-weight: 700; }
+.school-header-actions { flex: 0 0 auto; }
+.school-header-actions select { inline-size: auto; min-height: 2.4rem; padding: var(--ds-space-1) var(--ds-space-2); border-color: var(--ds-control-line); border-radius: var(--ds-control); font: inherit; background: var(--ds-surface); }
+.school-identity { min-inline-size: 2.6rem; max-inline-size: 13rem; }
+.school-stack { display: grid; gap: var(--ds-space-4); min-inline-size: 0; }
+.school-editor { max-inline-size: 52rem; }
+.school-form { display: grid; gap: var(--ds-space-4); }
+.school-form fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.school-fields, .school-details, .school-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--ds-space-4); }
+.school-admin .ds-field :is(input, select, textarea) { inline-size: 100%; min-inline-size: 0; padding: .45rem .65rem; }
+.school-admin .ds-field textarea { min-block-size: 7rem; }
+.school-filter { display: flex; align-items: end; gap: var(--ds-space-3); flex-wrap: wrap; }
+.school-filter .ds-field { flex: 1 1 11rem; }
+.school-filter .school-filter-actions { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+.school-details dt { color: var(--ds-muted); font-size: .8rem; }
+.school-details dd { margin-block-start: .2rem; overflow-wrap: anywhere; }
+.school-text { white-space: pre-wrap; overflow-wrap: anywhere; display: block; }
+.school-caption { color: var(--ds-muted); }
+.school-table a:not(.ds-button), .school-related a:not(.ds-button) { color: var(--ds-brand); }
+.school-table th[scope="row"] { font-weight: 650; min-inline-size: 9rem; }
+.school-related { margin: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.school-related:not(.ds-surface-body) { padding: 0; }
+.school-related li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-2); flex-wrap: wrap; }
+.school-columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); align-items: start; }
+.school-inline-link { color: var(--ds-brand); text-decoration: underline; text-underline-offset: .18em; }
+.school-admin .ds-dialog > p + p { margin-block-start: var(--ds-space-2); }
+@media (max-width: 690px) {
+  .school-identity { inline-size: 2.6rem; padding-inline: 0; }
+  .school-identity > bdi { display: none; }
+  .school-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-3); }
+  .school-metrics .ds-metric { padding: var(--ds-space-3); gap: var(--ds-space-2); overflow-wrap: anywhere; }
+  .school-table table, .school-table tbody { display: block; }
+  .school-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .school-table tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--ds-space-3) var(--ds-space-4); border-block-start: 1px solid var(--ds-line); }
+  .school-admin .school-table :is(td,th)[role] { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); padding: .27rem 0; border: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+  .school-table td[data-label]::before { content: attr(data-label); color: var(--ds-muted); font-size: .78em; flex: 0 0 min(40%, 9rem); }
+  .school-table th a { min-inline-size: 0; }
+  .school-admin .school-table .ds-actions-compact { inline-size: auto; }
+}

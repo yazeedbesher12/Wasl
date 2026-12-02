@@ -1,2 +1,3 @@
-import { ApiWorkspace } from "@/components/connected/workspace";
-export default function Page() { return <ApiWorkspace role="admin" path={["dashboard"]} />; }
+import { redirect } from 'next/navigation';
+
+export default function Page() { redirect('/admin'); }

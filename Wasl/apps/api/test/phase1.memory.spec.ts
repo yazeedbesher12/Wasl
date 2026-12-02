@@ -190,6 +190,7 @@ describe('Backend Phase 1 with isolated memory storage', () => {
         .set('Authorization', bearer(platform.accessToken))
         .send({ name: 'QA Memory School', nameAr: 'مدرسة اختبار', locale: 'en' });
       expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({ name: 'QA Memory School', nameEn: 'QA Memory School', nameAr: 'مدرسة اختبار', locale: 'en' });
 
       const updated = await request(app.getHttpServer())
         .patch(`/api/v1/admin/schools/${created.body.id}`)
@@ -205,6 +206,29 @@ describe('Backend Phase 1 with isolated memory storage', () => {
       expect(detail.body).toMatchObject({ id: created.body.id, active: false });
     });
 
+    it('keeps Arabic-only schools readable to legacy clients and accepts an optional English name', async () => {
+      const platform = await login(app, 'platform@wasl.test');
+      const auth = bearer(platform.accessToken);
+      const path = '/api/v1/admin/schools';
+      const nameAr = 'مدرسة وادي التين الأساسية';
+      const revisedArabic = 'مدرسة عين السرو الأساسية';
+      const nameEn = 'Ein Al-Sarw Basic School';
+      const create = (payload: object) => request(app.getHttpServer()).post(path).set('Authorization', auth).send(payload);
+      const created = await create({ nameAr });
+      expect(created.status).toBe(201);
+      expect(created.body).toMatchObject({ name: nameAr, nameAr, nameEn: null, locale: 'ar' });
+      const update = (payload: object) => request(app.getHttpServer()).patch(path + '/' + created.body.id).set('Authorization', auth).send(payload);
+      expect((await update({ nameAr: revisedArabic })).body).toMatchObject({ name: revisedArabic, nameAr: revisedArabic, nameEn: null });
+      expect((await update({ nameEn })).body).toMatchObject({ name: nameEn, nameAr: revisedArabic, nameEn });
+      for (const search of ['عين السرو', 'Ein Al-Sarw']) {
+        const result = await request(app.getHttpServer()).get(path).set('Authorization', auth).query({ search });
+        expect(result.body.items.map((item: { id: string }) => item.id)).toContain(created.body.id);
+      }
+      expect((await update({ nameEn: null })).body).toMatchObject({ name: revisedArabic, nameAr: revisedArabic, nameEn: null });
+      expect((await create({ nameAr: 'No Arabic name' })).status).toBe(400);
+      expect((await create({ nameEn })).status).toBe(400);
+    });
+
     it('provisions a fictional School Admin atomically for a new school', async () => {
       const platform = await login(app, 'platform@wasl.test');
       const school = await request(app.getHttpServer())
@@ -215,9 +239,10 @@ describe('Backend Phase 1 with isolated memory storage', () => {
       const provisioned = await request(app.getHttpServer())
         .post(`/api/v1/admin/schools/${school.body.id}/administrator`)
         .set('Authorization', bearer(platform.accessToken))
-        .send({ email, fullName: 'QA Administrator', password: TEST_PASSWORD });
+        .send({ email, fullName: 'ليان ناصر', password: TEST_PASSWORD });
 
       expect(provisioned.status).toBe(200);
+      expect(provisioned.body.user).toMatchObject({ fullName: 'ليان ناصر', preferredLanguage: 'ar' });
       expect(provisioned.body.membership).toMatchObject({ schoolId: school.body.id, role: 'SCHOOL_ADMIN', active: true });
       const newAdmin = await login(app, email);
       expect(newAdmin.user).toMatchObject({ activeSchoolId: school.body.id, activeRole: 'SCHOOL_ADMIN' });

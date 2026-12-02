@@ -12,6 +12,7 @@ import type {
   Role,
   TokenPair,
 } from '@wasl/shared';
+import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, preferredLocale } from '@wasl/shared';
 import { catalog, rowName, type Row } from '../../../../packages/shared/src/connected';
 import { text } from '../../../../packages/shared/src/demo';
 import { NativeApi, SessionChangedError } from './transport';
@@ -58,7 +59,8 @@ const classes = (rows: ClassDto[], ar: boolean): Row[] =>
 function useStateValue() {
   const [user, setUser] = useState<MeDto | null>(null);
   const [ready, setReady] = useState(false);
-  const [locale, setLanguage] = useState<Locale>('ar');
+  const [deviceLocale, setDeviceLocale] = useState<Locale>();
+  const locale = deviceLocale ?? preferredLocale(user?.preferredLanguage) ?? DEFAULT_LOCALE;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -126,9 +128,9 @@ function useStateValue() {
   }
   useEffect(() => {
     void restore();
-    void AsyncStorage.getItem('wasl.locale')
+    void AsyncStorage.getItem(LOCALE_STORAGE_KEY)
       .then((l) => {
-        if (l === 'en') setLanguage(l);
+        setDeviceLocale(current => current ?? preferredLocale(l));
       })
       .catch(() => undefined);
   }, []);
@@ -279,8 +281,8 @@ function useStateValue() {
   async function setLocale(next: Locale) {
     if (!(await leave())) return;
     setDirty(false);
-    setLanguage(next);
-    void AsyncStorage.setItem('wasl.locale', next).catch(() => undefined);
+    setDeviceLocale(next);
+    void AsyncStorage.setItem(LOCALE_STORAGE_KEY, next).catch(() => undefined);
   }
   const principal = `${user?.id}:${user?.activeSchoolId}:${role}:${api.epoch}`;
   const scope = JSON.stringify([

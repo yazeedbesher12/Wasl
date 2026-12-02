@@ -77,6 +77,39 @@ ignored. Unavailable services show a retry state. Unreleased marks and author
 answer keys are never supplied to student/parent views. Parent child projections
 recheck verified links, active identities, school and enrollment on each request.
 
+### Platform Administrator web
+
+`/admin` shows actual school totals and counts active teacher and student
+memberships across school summaries. A person with memberships in multiple
+schools contributes once for each active school membership returned by the API.
+`/admin/schools` uses server-side bilingual name search, access filters and
+pagination. Search, filters and the current page survive browser history and
+links back from a school.
+
+School details support editing and confirmed suspension or reactivation. An
+active school allows administrator assignment by existing account email or by
+creating a new account. The API can also reactivate that account's inactive
+administrator membership during assignment. Account settings support editing
+the signed-in administrator's name and preferred language. Accounts with
+multiple memberships can switch workspaces from Account.
+
+The Platform Admin API provides no administrator directory, direct membership
+revocation, school deletion, platform-wide announcements, or activity feed.
+School creation accepts the required Arabic `nameAr` and optional `nameEn`
+on the Arabic-first path. The original `name` request field is still accepted
+for legacy clients. Responses keep `name` as a non-null display fallback
+and add `nameEn`, which is null when there is no distinct English name.
+For Arabic-only schools, the existing `name` column mirrors `nameAr`.
+An explicit `PATCH` with `nameEn: null` clears the English name when a
+valid Arabic name is present. The schema needs no migration or backfill.
+Search matches either stored name.
+
+The directory falls back to the other saved name when an Arabic name appears
+corrupted. The edit form retains the stored value until an administrator
+explicitly edits it. A browser-selected language overrides the account
+preference on that device. Devices without an override use the account
+preference or Arabic by default.
+
 ## Web session deployment model
 
 The browser calls the Next Node proxy at `/api/wasl`. Access and refresh

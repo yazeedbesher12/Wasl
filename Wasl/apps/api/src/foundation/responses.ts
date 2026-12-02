@@ -7,6 +7,7 @@ export class SchoolResponse {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty() name: string;
   @ApiProperty({ type: String, nullable: true }) nameAr: string | null;
+  @ApiProperty({ type: String, nullable: true }) nameEn: string | null;
   @ApiProperty({ enum: ['ar', 'en'] }) locale: string;
   @ApiProperty() active: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt: string;
@@ -60,7 +61,7 @@ export class RosterResponse { @ApiProperty({ type: EnrollmentResponse }) enrollm
 export class ChildResponse { @ApiProperty({ type: LinkResponse }) link: LinkResponse; @ApiProperty({ type: SchoolResponse }) school: SchoolResponse; @ApiProperty({ type: NamedPersonResponse }) student: NamedPersonResponse; }
 class CountsResponse { @ApiProperty() academicYears: number; @ApiProperty() sections: number; @ApiProperty() subjects: number; @ApiProperty() assignments: number; @ApiProperty() activeEnrollments: number; }
 export class OverviewResponse { @ApiProperty({ type: SchoolResponse }) school: SchoolResponse; @ApiProperty({ type: NamedPersonResponse, nullable: true }) student: NamedPersonResponse | null; @ApiProperty({ type: [ClassResponse] }) classes: ClassResponse[]; @ApiProperty({ type: [EnrollmentResponse] }) enrollments: EnrollmentResponse[]; @ApiProperty({ type: CountsResponse }) counts: CountsResponse; }
-class ActiveMembershipResponse { @ApiProperty() id: string; @ApiProperty({ type: String, nullable: true }) schoolId: string | null; @ApiProperty({ type: String, nullable: true }) schoolName: string | null; @ApiProperty({ enum: [...ROLES] }) role: string; }
+class ActiveMembershipResponse { @ApiProperty() id: string; @ApiProperty({ type: String, nullable: true }) schoolId: string | null; @ApiProperty({ type: String, nullable: true }) schoolName: string | null; @ApiProperty({ type: String, nullable: true }) schoolNameAr: string | null; @ApiProperty({ enum: [...ROLES] }) role: string; }
 export class MeResponse { @ApiProperty() id: string; @ApiProperty() email: string; @ApiProperty() fullName: string; @ApiProperty({ enum: ['ar', 'en'] }) preferredLanguage: string; @ApiProperty({ type: String, nullable: true }) activeSchoolId: string | null; @ApiProperty({ enum: [...ROLES] }) activeRole: string; @ApiProperty() membershipId: string; @ApiProperty({ type: [ActiveMembershipResponse] }) memberships: ActiveMembershipResponse[]; }
 export class TokensResponse { @ApiProperty() accessToken: string; @ApiProperty() refreshToken: string; }
 export class LoginResponseModel extends TokensResponse { @ApiProperty({ type: MeResponse }) user: MeResponse; }

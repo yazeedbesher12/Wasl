@@ -14,6 +14,62 @@ Wasl is a multi-school learning platform for students, teachers, parents, school
 
 Out of scope unless the supervisor asks: live video classes (we link to Zoom or Meet instead), payments, and a public course marketplace.
 
+## Web design system
+
+New web surfaces opt in by rendering a `.ds-root` with the active `lang` and
+`dir`, then importing `apps/web/src/components/design-system/theme.css` from
+their route layout. The Platform Administrator layout established these
+patterns, and the [School Administrator workspace](school-admin-web.md) reuses
+them for academic and people management. Other roles retain their existing
+styles and shared session behavior until migrated.
+
+| Convention | Usage |
+| --- | --- |
+| Color | Use semantic `--ds-*` tokens for surfaces, text, borders, brand actions, and feedback. Pair every status color with a text label. |
+| Typography and spacing | Use the system text stack and existing Wasl Arabic font with the spacing tokens. Use a page heading above section headings and place actions beside the relevant heading or form. |
+| Layout and navigation | Compose `Workspace`, `SideNavigation`, `Breadcrumbs`, and `PageHeader`. Keep the layout mounted across route changes. Use actual links for navigation, a single current item, and a native modal drawer at mobile widths. Keep list state in the URL when it needs to survive back navigation. |
+| Forms and actions | Use `TextField` and `SelectField` with associated labels, hints, and field errors. Use `Button` for actions and `ActionLink` for destinations. Reserve the primary action for the main task, and confirm consequential mutations with `Dialog`. |
+| Data | Use `Surface`, `Metric`, `Badge`, `Table`, and `Pagination` with real values. Preserve table header relationships on narrow screens. Render explicit loading, empty, retry, and success states with the shared feedback components. |
+| Bilingual accessibility | Use logical CSS properties, mirror directional icons, and isolate free text and identifiers with `bdi` or `dir="auto"`. Test keyboard focus, modal Escape, and document overflow in both directions. |
+
+Keep role endpoints, permission checks, route names, copy, and feature
+composition outside the design-system folder. Store role-specific layout and
+presentation rules in their route styles. Keep the `ds-` selectors scoped so
+introducing another workspace does not restyle an existing role.
+
+### Arabic-first localization
+
+These conventions apply to the Platform Administrator now and are mandatory
+for future School Administrator, Teacher, Student, Parent, Login, and mobile
+redesigns.
+
+- Default to Arabic on a first visit and for new schools and accounts. Resolve
+  the display language from an explicit browser or device selection first,
+  then the signed-in account preference, then Arabic. Keep English available
+  and retain existing preferences. Keep the browser heading language and
+  layout direction in sync with the effective language.
+- Put the required official Arabic school name first in Arabic school forms.
+  Offer the English name as an optional field. Arabic views prefer the Arabic
+  name and English views prefer the English name. Use the other stored name
+  when needed. Report suspected corrupted Arabic names and leave stored values
+  alone unless an administrator explicitly edits them.
+- Use clear Modern Standard Arabic and terms familiar to Palestinian schools.
+  Keep common bilingual strings and locale helpers in
+  `packages/shared/src/localization.ts`. Keep feature copy adjacent to its
+  feature. Translate validation, error states, and enum labels through known
+  messages. Keep user-entered text, email addresses, and technical identifiers
+  as entered. Use bidirectional isolation for names and LTR for identifiers
+  and email. A personal name may be in Arabic without a transliteration.
+- Use `ar-PS` where supported, Gregorian dates, and `Asia/Hebron` for
+  school-facing times. Keep timestamps stored and transported consistently as
+  UTC instants. Use the shared formatter so formatting a date never changes
+  the persisted value.
+- Use the shared Noto Sans Arabic font, the Arabic line-height tokens, and
+  logical CSS properties. Verify long names and dialog text at narrow widths.
+  Mirror directional icons only when their meaning follows reading direction.
+- Use fictional Palestinian-style school and Arabic personal names in new
+  fixtures. Preserve existing local fixture records and login credentials.
+
 ## Roles and permissions
 
 Five roles, checked on every API call: a user's role applies inside one school, except platform admins (all schools) and parents (only their linked children, possibly across schools).

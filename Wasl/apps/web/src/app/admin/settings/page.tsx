@@ -1,2 +1,3 @@
-import { ApiWorkspace } from "@/components/connected/workspace";
-export default function Page() { return <ApiWorkspace role="admin" path={["profile"]} />; }
+import { PlatformAccount } from '@/components/platform/account';
+
+export default function Page() { return <PlatformAccount />; }
