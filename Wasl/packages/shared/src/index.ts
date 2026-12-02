@@ -53,4 +53,5 @@ export * from './client';
 export * from './foundation';
 export * from './assessment';
 export * from './communication';
+export * from './support';
 export * from './localization';

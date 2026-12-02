@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { registerPush, unregisterPush } from './push';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -20,6 +21,7 @@ import { ConnectedProvider, confirmAction, useConnected } from './context';
 import { RecordForm } from './form';
 import { AssessmentView, SubmissionView } from './workflows';
 import { download } from './files';
+import { NativeLessonProgress, NativeSupport, supportPages } from './support';
 
 const welcomeTheme: Record<string, 'platform' | 'school' | 'teacher' | 'student' | 'parent'> = {
   PLATFORM_ADMIN: 'platform',
@@ -67,6 +69,11 @@ function Shell() {
             ? ['dashboard', 'schools', 'profile', 'more']
             : ['dashboard', 'classes', 'submissions', 'more'];
   const screenKey = `${user?.id}:${user?.activeSchoolId}:${role}:${n.child?.link.id}:${route.page}:${route.id}:${route.edit}`;
+  // Register for push in each active school membership (the API stores devices per school).
+  useEffect(() => {
+    if (user?.activeSchoolId) void registerPush(n.api);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.activeSchoolId]);
   return (
     <RoleThemeProvider role={role}>
     <SafeAreaView
@@ -107,7 +114,7 @@ function Shell() {
               <Button secondary onPress={() => void n.back()}>
                 {ar ? 'رجوع' : 'Back'}
               </Button>
-              <Button secondary onPress={() => void n.logout()}>
+              <Button secondary onPress={() => void unregisterPush(n.api).finally(() => n.logout())}>
                 {ar ? 'خروج' : 'Sign out'}
               </Button>
             </View>
@@ -267,6 +274,7 @@ function Content() {
         <Button onPress={() => void n.go({ page: 'children' })}>{word('children', ar)}</Button>
       </Card>
     );
+  if (supportPages.includes(route.page) && (role === 'STUDENT' || role === 'PARENT')) return <NativeSupport />;
   if ((route.id === 'new' || route.edit) && config) {
     if (!config[record ? 'edit' : 'create']?.includes(role!))
       return (
@@ -295,6 +303,7 @@ function Content() {
           </Txt>
         ))}
         {typeof record.body === 'string' && <Txt>{record.body}</Txt>}
+        {key === 'lessons' && role === 'STUDENT' && <NativeLessonProgress lessonId={record.id} />}
         {record.type === 'FILE' && typeof record.storageKey === 'string' && (
           <Button
             onPress={() =>

@@ -12,15 +12,17 @@ import { LanguageOptions } from '@/components/school/shell';
 import { copy, path, type Area } from './model';
 
 const groups = [
-  { label:'overview', items:['dashboard','classes'] },
+  { label:'overview', items:['dashboard','classes','timetable'] },
   { label:'learning', items:['units','lessons','resources'] },
   { label:'assessmentGroup', items:['banks','questions','assessments','submissions','gradebook'] },
-  { label:'communication', items:['announcements','notifications'] },
+  { label:'learningSupport', items:['attendance','skills','paths','catchup','alerts'] },
+  { label:'communication', items:['discussions','announcements','notifications'] },
   { label:'personalAccount', items:['profile'] },
 ] as const;
 const icons: Record<Area,IconName> = {
   dashboard:'dashboard', classes:'school', units:'cap', lessons:'cap', resources:'school', banks:'cap', questions:'edit',
   assessments:'edit', submissions:'users', gradebook:'check', announcements:'alert', notifications:'alert', profile:'user',
+  timetable:'calendar', attendance:'attendance', skills:'star', paths:'route', catchup:'clock', alerts:'flag', discussions:'chat',
 };
 export function useTeacherCopy() {
   const { locale } = useApiSession();

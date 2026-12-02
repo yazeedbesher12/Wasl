@@ -1,6 +1,7 @@
 import type { Role } from '@wasl/shared';
 import type { Announcement, FileObject, Notification } from './entities';
 import type { Answer, Assessment, AssessmentQuestion, Submission, SubmissionWithAnswers } from './entities';
+import type { Device, QuestionSkill, SkillPrerequisite, SupportKind, SupportMap } from './entities';
 import type { AcademicKind, AcademicMap, Lesson, Membership, ParentLink, Person, PersonProfile, Question, QuestionBank, QuestionOption, QuestionWithOptions, RefreshRecord, Resource, School, Unit } from './entities';
 
 export const STORAGE = Symbol('WASL_PHASE1_STORAGE');
@@ -109,7 +110,25 @@ export interface CommunicationRepository {
   notify(rows: Notification[]): Promise<void>;
   markRead(id: string, userId: string, at: Date): Promise<Notification>;
 }
-export interface Repositories { readonly authentication: AuthenticationRepository; identity: IdentityRepository; schools: SchoolRepository; people: PeopleRepository; academics: AcademicRepository; content: ContentRepository; questions: QuestionRepository; links: LinkRepository; assessments: AssessmentRepository; files: FileRepository; communication: CommunicationRepository }
+/** Fixed per-table operations for Release 1 completion and Release 2. Updates write only the listed mutable fields. */
+export interface SupportRepository {
+  list<K extends SupportKind>(kind: K): Promise<SupportMap[K][]>;
+  get<K extends SupportKind>(kind: K, id: string): Promise<SupportMap[K] | null>;
+  create<K extends SupportKind>(kind: K, row: SupportMap[K]): Promise<SupportMap[K]>;
+  /** Bulk insert without reading rows back (release evidence). */
+  insertMany<K extends SupportKind>(kind: K, rows: SupportMap[K][]): Promise<void>;
+  update<K extends SupportKind>(kind: K, row: SupportMap[K]): Promise<SupportMap[K]>;
+  remove(kind: 'timetable' | 'devices', id: string): Promise<void>;
+  prerequisites(): Promise<SkillPrerequisite[]>;
+  replacePrerequisites(skillId: string, rows: SkillPrerequisite[]): Promise<void>;
+  questionSkills(questionIds?: string[]): Promise<QuestionSkill[]>;
+  replaceQuestionSkills(questionId: string, rows: QuestionSkill[]): Promise<void>;
+  /** Push tokens for recipients of notifications written in this same operation. */
+  pushTargets(notificationIds: string[]): Promise<{ userId: string; token: string; platform: Device['platform'] }[]>;
+  /** Due-assessment counts for the whole section of a class, around one local day. */
+  sectionLoad(assignmentId: string, day: string): Promise<{ sameDay: number; sameWeek: number }>;
+}
+export interface Repositories { readonly authentication: AuthenticationRepository; identity: IdentityRepository; schools: SchoolRepository; people: PeopleRepository; academics: AcademicRepository; content: ContentRepository; questions: QuestionRepository; links: LinkRepository; assessments: AssessmentRepository; files: FileRepository; communication: CommunicationRepository; support: SupportRepository }
 /** A single atomic boundary for a complete service operation, including its scope checks. */
 export interface FoundationStorage {
   readonly driver: 'memory' | 'prisma';

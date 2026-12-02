@@ -11,6 +11,7 @@ import { href, isDirectory, resource } from './model';
 import { AcademicHub, Overview } from './overview';
 import { Directory, ScreenHeader } from './records';
 import { useSchoolLanguage } from './state';
+import { StaffSupport, staffSupportAreas, type StaffSupportArea } from '@/components/support/staff';
 
 export function SchoolScreen({ path }: { path: string[] }) {
   const { t } = useSchoolLanguage();
@@ -24,6 +25,7 @@ export function SchoolScreen({ path }: { path: string[] }) {
   if (area === 'dashboard' && !id) return <Overview />;
   if ((area === 'profile' || area === 'settings') && !id) return <Account />;
   if (area === 'academics' && !id) return <AcademicHub />;
+  if (staffSupportAreas.includes(area as StaffSupportArea)) return id ? missing() : <StaffSupport area={area as StaffSupportArea} manage />;
   if ((!Object.hasOwn(resources,area) && !isDirectory(area)) || extra) return missing();
   const config = resource(area);
   const back = safeBack(area,params.get('from'));

@@ -15,9 +15,10 @@ export const groups = [
   { label: 'overview', items: ['dashboard'] },
   { label: 'studentAffairs', items: ['students','enrollments','parents','links'] },
   { label: 'teacherAffairs', items: ['teachers','assignments'] },
-  { label: 'academics', items: ['years','semesters','grades','sections','subjects'] },
+  { label: 'academics', items: ['years','semesters','grades','sections','subjects','timetable'] },
+  { label: 'learningSupport', items: ['attendance','alerts'] },
   { label: 'communication', items: ['announcements','notifications'] },
-  { label: 'accountManagement', items: ['memberships'] },
+  { label: 'accountManagement', items: ['memberships','import'] },
   { label: 'personalAccount', items: ['profile'] },
 ] as const;
 

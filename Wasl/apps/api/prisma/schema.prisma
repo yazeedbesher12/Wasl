@@ -85,6 +85,49 @@ enum SubmissionStatus {
   GRADED
 }
 
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+}
+
+enum CatchUpStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum CatchUpItemKind {
+  LESSON
+  ASSESSMENT
+}
+
+enum AlertKind {
+  REPEATED_ABSENCE
+  OVERDUE_WORK
+  FALLING_AVERAGE
+  LOW_SKILL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum InterventionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
 // ---------- Identity ----------
 
 model School {
@@ -522,4 +565,254 @@ model FileObject {
   @@index([schoolId])
   @@index([ownerId])
   @@map("file_objects")
+}
+
+// ---------- Release 1 completion: timetable, discussions, devices ----------
+
+/// One weekly class period. weekday follows JavaScript: 0 = Sunday.
+model TimetableSlot {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  weekday          Int      @db.SmallInt
+  startsAt         String   @map("starts_at")
+  endsAt           String   @map("ends_at")
+  room             String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([schoolId])
+  @@index([sectionSubjectId])
+  @@map("timetable_slots")
+}
+
+model Discussion {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
+  title            String
+  body             String
+  locked           Boolean  @default(false)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  posts DiscussionPost[]
+
+  @@index([schoolId])
+  @@index([sectionSubjectId])
+  @@map("discussions")
+}
+
+model DiscussionPost {
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  discussionId String   @map("discussion_id") @db.Uuid
+  authorId     String   @map("author_id") @db.Uuid
+  body         String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  discussion Discussion @relation(fields: [discussionId], references: [id])
+
+  @@index([schoolId])
+  @@index([discussionId])
+  @@map("discussion_posts")
+}
+
+/// Push token registered by a signed-in member in their active school.
+model Device {
+  id         String         @id @default(uuid()) @db.Uuid
+  schoolId   String         @map("school_id") @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  token      String
+  platform   DevicePlatform
+  createdAt  DateTime       @default(now()) @map("created_at")
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at")
+
+  @@unique([schoolId, userId, token])
+  @@index([schoolId])
+  @@index([userId])
+  @@map("devices")
+}
+
+// ---------- Release 2: tracking and learning support ----------
+
+model AttendanceRecord {
+  id               String           @id @default(uuid()) @db.Uuid
+  schoolId         String           @map("school_id") @db.Uuid
+  sectionSubjectId String           @map("section_subject_id") @db.Uuid
+  studentId        String           @map("student_id") @db.Uuid
+  date             DateTime         @db.Date
+  status           AttendanceStatus
+  note             String?
+  recordedBy       String           @map("recorded_by") @db.Uuid
+  recordedAt       DateTime         @default(now()) @map("recorded_at")
+
+  @@unique([sectionSubjectId, studentId, date])
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("attendance_records")
+}
+
+model LessonViewProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  lessonId     String    @map("lesson_id") @db.Uuid
+  studentId    String    @map("student_id") @db.Uuid
+  progress     Int
+  completedAt  DateTime? @map("completed_at")
+  lastViewedAt DateTime  @default(now()) @map("last_viewed_at")
+
+  @@unique([lessonId, studentId])
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("lesson_view_progress")
+}
+
+model Skill {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  subjectId   String   @map("subject_id") @db.Uuid
+  code        String?
+  nameAr      String   @map("name_ar")
+  nameEn      String   @map("name_en")
+  description String?
+  createdBy   String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([schoolId])
+  @@index([subjectId])
+  @@map("skills")
+}
+
+model SkillPrerequisite {
+  schoolId       String @map("school_id") @db.Uuid
+  skillId        String @map("skill_id") @db.Uuid
+  prerequisiteId String @map("prerequisite_id") @db.Uuid
+
+  @@id([skillId, prerequisiteId])
+  @@index([schoolId])
+  @@map("skill_prerequisites")
+}
+
+model QuestionSkill {
+  schoolId   String @map("school_id") @db.Uuid
+  questionId String @map("question_id") @db.Uuid
+  skillId    String @map("skill_id") @db.Uuid
+
+  @@id([questionId, skillId])
+  @@index([schoolId])
+  @@index([skillId])
+  @@map("question_skills")
+}
+
+/// Released marks frozen per student, assessment and skill. skillId null is the
+/// whole assessment. Unique on (assessment, student, skill) with NULLS NOT DISTINCT.
+model SkillEvidence {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  studentId        String   @map("student_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  assessmentId     String   @map("assessment_id") @db.Uuid
+  skillId          String?  @map("skill_id") @db.Uuid
+  earned           Float
+  possible         Float
+  recordedAt       DateTime @default(now()) @map("recorded_at")
+
+  @@index([schoolId])
+  @@index([studentId])
+  @@index([assessmentId])
+  @@map("skill_evidence")
+}
+
+model PathRule {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  skillId          String   @map("skill_id") @db.Uuid
+  threshold        Int
+  lessonId         String?  @map("lesson_id") @db.Uuid
+  assessmentId     String?  @map("assessment_id") @db.Uuid
+  note             String?
+  active           Boolean  @default(true)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([schoolId])
+  @@index([sectionSubjectId])
+  @@map("path_rules")
+}
+
+model CatchUpPlan {
+  id               String        @id @default(uuid()) @db.Uuid
+  schoolId         String        @map("school_id") @db.Uuid
+  sectionSubjectId String        @map("section_subject_id") @db.Uuid
+  studentId        String        @map("student_id") @db.Uuid
+  createdBy        String        @map("created_by") @db.Uuid
+  missedFrom       DateTime      @map("missed_from") @db.Date
+  missedTo         DateTime      @map("missed_to") @db.Date
+  deadline         DateTime      @db.Date
+  studyDays        Int[]         @map("study_days") @db.SmallInt
+  status           CatchUpStatus @default(ACTIVE)
+  note             String?
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  items CatchUpItem[]
+
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("catch_up_plans")
+}
+
+model CatchUpItem {
+  id           String          @id @default(uuid()) @db.Uuid
+  schoolId     String          @map("school_id") @db.Uuid
+  planId       String          @map("plan_id") @db.Uuid
+  kind         CatchUpItemKind
+  lessonId     String?         @map("lesson_id") @db.Uuid
+  assessmentId String?         @map("assessment_id") @db.Uuid
+  position     Int
+  dueOn        DateTime        @map("due_on") @db.Date
+  doneAt       DateTime?       @map("done_at")
+
+  plan CatchUpPlan @relation(fields: [planId], references: [id])
+
+  @@index([schoolId])
+  @@index([planId])
+  @@map("catch_up_items")
+}
+
+model SupportAlert {
+  id               String      @id @default(uuid()) @db.Uuid
+  schoolId         String      @map("school_id") @db.Uuid
+  sectionSubjectId String      @map("section_subject_id") @db.Uuid
+  studentId        String      @map("student_id") @db.Uuid
+  kind             AlertKind
+  metric           Float
+  periodKey        String      @map("period_key")
+  status           AlertStatus @default(OPEN)
+  createdAt        DateTime    @default(now()) @map("created_at")
+  resolvedAt       DateTime?   @map("resolved_at")
+
+  @@unique([sectionSubjectId, studentId, kind, periodKey])
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("support_alerts")
+}
+
+model InterventionPlan {
+  id               String             @id @default(uuid()) @db.Uuid
+  schoolId         String             @map("school_id") @db.Uuid
+  alertId          String?            @map("alert_id") @db.Uuid
+  sectionSubjectId String             @map("section_subject_id") @db.Uuid
+  studentId        String             @map("student_id") @db.Uuid
+  teacherId        String             @map("teacher_id") @db.Uuid
+  goal             String
+  actions          String
+  followUpOn       DateTime?          @map("follow_up_on") @db.Date
+  status           InterventionStatus @default(PLANNED)
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @default(now()) @map("updated_at")
+
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("intervention_plans")
 }

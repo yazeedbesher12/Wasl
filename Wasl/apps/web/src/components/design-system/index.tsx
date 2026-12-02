@@ -22,6 +22,14 @@ const paths = {
   edit: 'm14 6 4 4 M4 20l4-.8L20 7l-3-3L5 16z',
   alert: 'M12 8v5 M12 17h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
   cap: 'm2 10 10-5 10 5-10 5z M6 12v5c3 3 9 3 12 0v-5 M22 10v7',
+  calendar: 'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M7 14h3 M14 14h3 M7 18h3',
+  chat: 'M4 5h12v9H9l-5 4z M16 9h4v9l-3-2h-6v-2',
+  star: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
+  route: 'M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M5 16V9a3 3 0 0 1 3-3h3 M19 8v7a3 3 0 0 1-3 3h-3',
+  clock: 'M12 7v5l3 2 M4 12a8 8 0 1 0 2.3-5.7 M4 4v4h4',
+  flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
+  upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+  attendance: 'M4 4h16v17H4z M8 2v4 M16 2v4 M4 9h16 M8 14l2.5 2.5L16 12',
 };
 
 export type IconName = keyof typeof paths;

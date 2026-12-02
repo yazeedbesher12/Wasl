@@ -9,6 +9,7 @@ import { all, api, errorText } from '@/lib/connected/http';
 import { client, home, useApiSession } from './session';
 import { ApiRecordForm } from './record-form';
 import { AssessmentPanel, SubmissionPanel } from './workflows';
+import { LearnerSupport, LessonProgress, supportPages } from './support';
 import { Avatar, EducationArt, EducationBackground, NavigationIcon, QuickActions, RoleHero, SubjectStrip } from '../education';
 import { ArtBadge, FloatingScene, Sparkles, pageArt, pageScene } from '../edu-art';
 import { CountUp, NavIndicator, PageTransition, Stagger, StaggerItem, motion, spring } from '../motion';
@@ -32,6 +33,7 @@ const heroIntro: Record<string, [string, string]> = {
 const groupLabel: Record<string, [string, string]> = {
   navWorkspace: ['الرئيسية', 'Workspace'],
   navLearning: ['التعلّم', 'Learning'],
+  navProgress: ['تقدّمي', 'My progress'],
   navManage: ['الإدارة', 'Manage'],
   navAccount: ['الحساب', 'Account'],
 };
@@ -48,6 +50,12 @@ const pageIntro: Record<string, [string, string]> = {
   notifications: ['التنبيهات الأخيرة.', 'Recent alerts.'],
   profile: ['معلومات حسابك.', 'Your account details.'],
   settings: ['معلومات حسابك.', 'Your account details.'],
+  timetable: ['الحصص خلال أيام الأسبوع.', 'Lessons across the school week.'],
+  discussions: ['اسأل وشارك مع صفّك ومعلّمك.', 'Ask and share with your class and teacher.'],
+  skills: ['مستوى الإتقان في كل مهارة، من النتائج المنشورة.', 'Mastery of each skill, from released results.'],
+  path: ['خطوات مقترحة لتقوية المهارات التي تحتاج دعمًا.', 'Suggested steps to strengthen the skills that need support.'],
+  catchup: ['ما فات من دروس ومهام، موزّعًا على أيام الدراسة.', 'Missed lessons and tasks, spread over study days.'],
+  attendance: ['سجلّ الحضور في الحصص.', 'Attendance across classes.'],
 };
 
 export type Run = <T>(work: () => Promise<T>, done?: (value: T) => void) => Promise<T | undefined>;
@@ -275,6 +283,8 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
       if (page === 'classes')
         return { refs, data: refs.assignments ?? [], total: refs.assignments?.length ?? 0 };
       if (page === 'academics') return { refs, data: [], total: 0 };
+      // Learning-support pages load their own data.
+      if (supportPages.includes(page)) return { refs, data: [], total: 0 };
       if (page === 'submissions' || page === 'gradebook') {
         const assessments = refs.assessments ?? [];
         if (id) {
@@ -509,6 +519,8 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           </Link>
         </div>
       );
+    if (supportPages.includes(page) && (role === 'student' || role === 'parent'))
+      return <LearnerSupport page={page} role={role} child={child} school={school} id={id} href={href} />;
     if (page === 'dashboard')
       return (
         <>
@@ -666,6 +678,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
             ))}
           </dl>
           {typeof record.body === 'string' && <p className="long-content">{record.body}</p>}
+          {key === 'lessons' && role === 'student' && id && <LessonProgress lessonId={id} />}
           {record.type === 'FILE' && typeof record.storageKey === 'string' && (
             <button
               className="button"

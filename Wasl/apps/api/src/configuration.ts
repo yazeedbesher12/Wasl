@@ -48,6 +48,7 @@ export function validateEnvironment(env: Record<string, unknown>) {
     try { const url = new URL(origin); if (!['http:', 'https:', 'exp:'].includes(url.protocol) || url.origin !== origin && url.protocol !== 'exp:' || url.username || url.password || origin.includes('*')) throw new Error(); }
     catch { throw new Error('CORS_ORIGINS must contain explicit valid origins, never wildcards'); }
   }
+  if (env.WASL_PUSH_ENABLED !== undefined && !['true', 'false'].includes(String(env.WASL_PUSH_ENABLED))) throw new Error('WASL_PUSH_ENABLED must be true or false');
   const fileDriver = String(env.WASL_FILE_STORAGE_DRIVER ?? (production ? 's3' : 'local'));
   if (!['local', 's3'].includes(fileDriver)) throw new Error('WASL_FILE_STORAGE_DRIVER must be local or s3');
   if (production && fileDriver !== 's3') throw new Error('Production requires a private S3-compatible file store');

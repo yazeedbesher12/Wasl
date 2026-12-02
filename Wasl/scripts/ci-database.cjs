@@ -127,7 +127,7 @@ async function main() {
         SELECT gen_random_uuid(),id,'PLATFORM_ADMIN' FROM public.users WHERE email='platform-admin@wasl.test';`);
     const testEnv = { ...runtime, NODE_ENV: 'test', WASL_LAB_ID: marker, WASL_SUBJECT_PROOF_KEY: proofKey,
       JWT_ACCESS_SECRET: secret(32), JWT_REFRESH_SECRET: secret(32), WASL_STORAGE_DRIVER: 'prisma', CORS_ORIGINS: 'http://127.0.0.1' };
-    for (const suite of ['db-identity-boundary.cjs', 'db-verified-subjects.cjs', 'db-assessment-sensitive.cjs']) {
+    for (const suite of ['db-identity-boundary.cjs', 'db-verified-subjects.cjs', 'db-assessment-sensitive.cjs', 'db-learning-support.cjs']) {
       checked(run(process.execPath, ['-r', 'ts-node/register/transpile-only', '--test', 'test/' + suite],
         { cwd: api, env: testEnv, timeout: 300_000 }), suite, true);
     }

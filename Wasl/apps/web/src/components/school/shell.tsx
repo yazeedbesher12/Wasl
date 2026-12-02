@@ -16,6 +16,7 @@ const icons: Record<string, IconName> = {
   dashboard: 'dashboard', students: 'users', parents: 'users', enrollments: 'cap', links: 'users',
   teachers: 'users', assignments: 'cap', years: 'school', semesters: 'school', grades: 'cap',
   sections: 'school', subjects: 'cap', announcements: 'alert', notifications: 'alert', memberships: 'users', profile: 'user',
+  timetable: 'calendar', attendance: 'attendance', alerts: 'flag', import: 'upload',
 };
 export function LanguageOptions() {
   return <><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></>;
