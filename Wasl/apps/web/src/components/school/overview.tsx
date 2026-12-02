@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { ActionGroup, ActionLink, Badge, ClampedText, EmptyState, Icon, Metric, Surface } from '@/components/design-system';
 import type { IconName } from '@/components/design-system';
+import { RoleBanner } from '@/components/design-system/banner';
 import { client } from '@/components/connected/session';
 import { all } from '@/lib/connected/http';
 import type { Row } from '@/lib/connected/catalog';
@@ -41,7 +42,7 @@ export function Overview() {
   ];
   const actions = ['students','assignments','announcements'];
   return <>
-    <ScreenHeader title={t('overview')} description={t('dashboardHelp')} />
+    <RoleBanner tone="school" title={t('overview')} description={t('dashboardHelp')} />
     <div className="school-stack">
       {!data ? <Surface><RequestState error={academic.error} retry={academic.retry} /></Surface> :
         <div className="school-metrics">{metricValues.map(metric => <Metric key={metric.key} label={t(metric.key)} icon={metric.icon} value={number(metric.count!)} />)}</div>}

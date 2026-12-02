@@ -4,7 +4,11 @@ import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { greetingKey, initials, navigationPath, paletteFor, quickActionPalette, subjectShapes, subjectTheme, welcomeShapes } from "@wasl/shared/demo";
 import { Reveal, Stagger, StaggerItem } from "./motion";
+import { FloatingScene } from "./edu-art";
+import type { SceneName } from "./edu-art";
 import type { VectorShape, WelcomeTheme } from "@wasl/shared/demo";
+
+const heroScene: Record<WelcomeTheme, SceneName> = { student: "student", parent: "parent", teacher: "teacher", school: "school", platform: "platform", entry: "student" };
 
 function Shape({ s }: { s: VectorShape }) {
   const transform = s.rotate ? `rotate(${s.rotate} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined;
@@ -19,13 +23,13 @@ export function EducationArt({ theme = "student", subject, className = "" }: { t
   return <svg className={`education-art ${className}`} viewBox={subject !== undefined ? "0 0 160 160" : "0 0 400 240"} fill="none" aria-hidden="true" focusable="false">{shapes.map((s, i) => <Shape key={i} s={s} />)}</svg>;
 }
 /** Mount once with the shell; updates and keystrokes never replay motion. */
-export function EducationBackground() {
+export function EducationBackground({ doodles = false }: { doodles?: boolean }) {
   useEffect(() => {
     const sync = () => { document.documentElement.dataset.motionPaused = String(document.hidden); };
     sync(); document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
-  return <div className="education-background aurora" aria-hidden="true"><span className="aurora-blob a" /><span className="aurora-blob b" /><span className="aurora-blob c" /><span className="aurora-blob d" /></div>;
+  return <div className="education-background aurora" aria-hidden="true"><span className="aurora-blob a" /><span className="aurora-blob b" /><span className="aurora-blob c" /><span className="aurora-blob d" />{doodles && <FloatingScene scene="backdrop" />}</div>;
 }
 const greetings = {
   morning: { ar: "صباح الخير", en: "Good morning", icon: "☀️" },
@@ -41,16 +45,19 @@ export function RoleHero({ theme, ar, name, intro, chips, children }: { theme: W
     setToday(new Date().toLocaleDateString(ar ? "ar" : "en", { weekday: "long", day: "numeric", month: "long" }));
   }, [ar]);
   const g = greetings[greet];
+  const playful = theme === "student";
   return (
-    <Reveal className="role-hero">
+    <Reveal className={`role-hero role-hero-${theme}`}>
       <div className="role-hero-copy">
-        <span className="role-hero-eyebrow">{ar ? g.ar : g.en} <span aria-hidden="true">{g.icon}</span></span>
+        <span className="role-hero-eyebrow">{ar ? g.ar : g.en} <span aria-hidden="true" className="role-hero-wave">{g.icon}</span></span>
         <h2>{ar ? "أهلًا، " : "Welcome, "}{name}</h2>
         <p>{intro}</p>
         <div className="role-hero-chips">{chips}{today && <span className="hero-chip">{today}</span>}</div>
         {children && <div className="actions">{children}</div>}
       </div>
-      <EducationArt theme={theme} className="welcome-art role-hero-art" />
+      <div className="role-hero-stage">
+        <FloatingScene scene={heroScene[theme]} parallax={playful || theme === "parent"} interactive={playful} />
+      </div>
     </Reveal>
   );
 }

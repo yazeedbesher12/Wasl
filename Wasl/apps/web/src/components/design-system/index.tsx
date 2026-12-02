@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { LayoutGroup, motion } from 'motion/react';
+import { ArtBadge, FloatingScene, pageArt, pageScene } from '@/components/edu-art';
 import { Suspense, useEffect, useId, useRef } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, RefObject, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
@@ -46,7 +48,15 @@ export function ClampedText({ text, lines = 2 }: { text: string; lines?: 1 | 2 }
 }
 
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
-  return <header className="ds-page-header"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="ds-actions">{actions}</div>}</header>;
+  // The route decides the artwork: /teacher/* gets a drifting scene, administrators a still icon.
+  const [, area = '', section = 'dashboard'] = usePathname().split('/');
+  const subject = area === 'admin' ? section || 'schools' : section;
+  return <header className="ds-page-header" data-parallax-host="">
+    <ArtBadge kind={pageArt(subject)} size="md" />
+    <div className="ds-page-copy"><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    {area === 'teacher' && <div className="ds-page-scene"><FloatingScene scene={pageScene(subject)} parallax /></div>}
+    {actions && <div className="ds-actions">{actions}</div>}
+  </header>;
 }
 export function Breadcrumbs({ label, items }: { label: string; items: { title: ReactNode; href?: string }[] }) {
   return <nav aria-label={label} className="ds-breadcrumb"><ol>{items.map(({ title, href }, index) =>
@@ -141,14 +151,20 @@ type NavigationGroup = { label: string; items: NavigationItem[]; expandable?: bo
 export function SideNavigation({ label, items, groups, onNavigate }: {
   label: string; items?: NavigationItem[]; groups?: NavigationGroup[]; onNavigate?: () => void;
 }) {
+  // Each navigation instance (sidebar, mobile drawer) gets its own layout group so the
+  // active pill glides only within the list the person is looking at.
+  const layout = useId();
   const links = (items: NavigationItem[]) => items.map(item => <Link href={item.href} key={item.href} onClick={onNavigate}
-    aria-current={item.active ? 'page' : undefined}><Icon name={item.icon} />{item.label}</Link>);
-  return <nav className="ds-nav" aria-label={label}>
+    aria-current={item.active ? 'page' : undefined}>
+    {item.active && <motion.span layoutId="ds-nav-pill" className="ds-nav-pill" aria-hidden="true"
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+    <Icon name={item.icon} />{item.label}</Link>);
+  return <LayoutGroup id={layout}><nav className="ds-nav" aria-label={label}>
     {items && links(items)}
     {groups?.map(group => group.expandable ? <details key={group.label} open={group.items.some(item => item.active) || undefined}>
       <summary>{group.label}</summary><div className="ds-nav">{links(group.items)}</div>
     </details> : <div key={group.label}>{links(group.items)}</div>)}
-  </nav>;
+  </nav></LayoutGroup>;
 }
 
 function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | null>; pageParam?: string }) {
@@ -168,6 +184,11 @@ function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | nu
     previous.current = { pathname, page };
     const isHistoryNavigation = historyLocation.current === window.location.pathname + window.location.search;
     historyLocation.current = null;
+    // A short arrival for the new view. Animates the existing element (no remount), so
+    // notices and form state owned by the shell survive the transition.
+    if (from && (from.pathname !== pathname || from.page !== page) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      main.current?.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 360, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     if (!from || isHistoryNavigation || window.location.hash || (from.pathname === pathname && from.page === page)) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     main.current?.focus({ preventScroll: true });

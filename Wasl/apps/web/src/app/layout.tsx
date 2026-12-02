@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./education.css";
 import "./vibrant.css";
+import "./stage.css";
 import { MotionRoot } from "@/components/motion";
 
 export const metadata: Metadata = {
