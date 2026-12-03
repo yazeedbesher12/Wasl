@@ -128,6 +128,14 @@ enum InterventionStatus {
   COMPLETED
 }
 
+enum ActivityAction {
+  SCHOOL_CREATED
+  SCHOOL_UPDATED
+  SCHOOL_SUSPENDED
+  SCHOOL_REACTIVATED
+  ADMIN_ASSIGNED
+}
+
 // ---------- Identity ----------
 
 model School {
@@ -143,6 +151,7 @@ model School {
   academicYears AcademicYear[]
   grades        Grade[]
   subjects      Subject[]
+  activity      ActivityEvent[]
 
   @@map("schools")
 }
@@ -162,8 +171,31 @@ model User {
   sessionFamilies SessionFamily[]
   parentLinks   ParentStudentLink[] @relation("ParentLinks")
   childLinks    ParentStudentLink[] @relation("ChildLinks")
+  activityActed  ActivityEvent[] @relation("ActivityActor")
+  activityTarget ActivityEvent[] @relation("ActivityTarget")
 
   @@map("users")
+}
+
+/// Platform audit trail: what platform administrators did. Written and read
+/// only through the platform pool (wasl_platform); tenants have no access.
+model ActivityEvent {
+  id           String         @id @default(uuid()) @db.Uuid
+  actorId      String         @map("actor_id") @db.Uuid
+  action       ActivityAction
+  schoolId     String?        @map("school_id") @db.Uuid
+  targetUserId String?        @map("target_user_id") @db.Uuid
+  /// Names of the school fields an update changed (never their values).
+  fields       String[]       @default([])
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  actor      User    @relation("ActivityActor", fields: [actorId], references: [id])
+  targetUser User?   @relation("ActivityTarget", fields: [targetUserId], references: [id])
+  school     School? @relation(fields: [schoolId], references: [id])
+
+  @@index([createdAt])
+  @@index([schoolId, createdAt])
+  @@map("activity_events")
 }
 
 /// A user's role inside one school. PLATFORM_ADMIN has school_id = null.
@@ -815,4 +847,29 @@ model InterventionPlan {
   @@index([schoolId])
   @@index([studentId])
   @@map("intervention_plans")
+}
+
+// ---------- Release 3: AI ----------
+
+enum AiRequestKind {
+  TUTOR
+  QUESTIONS
+  SUMMARY
+  RUBRIC
+}
+
+/// One AI request: who asked, what kind, and the tokens it used. Holds no
+/// question or answer text. Drives the per-person daily limit and per-school cost.
+model AiRequest {
+  id           String        @id @default(uuid()) @db.Uuid
+  schoolId     String        @map("school_id") @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  kind         AiRequestKind
+  inputTokens  Int           @map("input_tokens")
+  outputTokens Int           @map("output_tokens")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  @@index([schoolId, createdAt])
+  @@index([userId, createdAt])
+  @@map("ai_requests")
 }

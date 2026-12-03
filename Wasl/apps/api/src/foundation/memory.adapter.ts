@@ -79,6 +79,18 @@ export class MemoryStorage implements FoundationStorage {
           consumeRefresh: async (hash, at) => { const token = s.refresh.find(t => t.tokenHash === hash && !t.revokedAt && t.expiresAt > at); if (!token) return false; token.revokedAt = at; return true; },
         };
       },
+      get activity(): Repositories['activity'] {
+        if (scope.kind !== 'platform') throw new ForbiddenException();
+        s.activity ??= [];
+        return {
+          record: async row => { if (row.actorId !== scope.userId) throw new ForbiddenException(); reference(person(row.actorId)); unique(s.activity.some(v => v.id === row.id)); s.activity.push(row); },
+          list: async ({ schoolId, action, skip, take }) => {
+            const rows = s.activity.filter(v => (!schoolId || v.schoolId === schoolId) && (!action || v.action === action))
+              .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+            return { rows: rows.slice(skip, skip + take), total: rows.length };
+          },
+        };
+      },
       schools: {
         list: async () => { if (scope.kind !== 'platform') throw new ForbiddenException(); return s.schools; },
         get: async id => s.schools.find(v => v.id === id) ?? null,

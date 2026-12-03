@@ -55,3 +55,4 @@ export * from './assessment';
 export * from './communication';
 export * from './support';
 export * from './localization';
+export * from './ai';

@@ -16,8 +16,8 @@ export const groups = [
   { label: 'studentAffairs', items: ['students','enrollments','parents','links'] },
   { label: 'teacherAffairs', items: ['teachers','assignments'] },
   { label: 'academics', items: ['years','semesters','grades','sections','subjects','timetable'] },
-  { label: 'learningSupport', items: ['attendance','alerts'] },
-  { label: 'communication', items: ['announcements','notifications'] },
+  { label: 'learningSupport', items: ['attendance','skills','alerts'] },
+  { label: 'communication', items: ['discussions','announcements','notifications'] },
   { label: 'accountManagement', items: ['memberships','import'] },
   { label: 'personalAccount', items: ['profile'] },
 ] as const;
@@ -32,6 +32,7 @@ const copy: Record<string, readonly [string, string]> = {
   users: ['Accounts','الحسابات'], memberships: ['School access','صلاحيات الوصول'],
   assignments: ['Teaching assignments','إسناد التدريس'], enrollments: ['Student enrollment','تسجيل الطلبة'],
   links: ['Parent–student links','ربط أولياء الأمور بالطلبة'], profile: ['My account','حسابي'],
+  skills: ['Skills','المهارات'], discussions: ['Discussions','النقاشات'],
   brand: ['Wasl','وصل'], roleName: ['School administrator','مدير المدرسة'],
   navigation: ['School navigation','التنقّل في المدرسة'], openMenu: ['Open navigation','فتح قائمة التنقّل'],
   skip: ['Skip to content','تخطّي إلى المحتوى'], breadcrumbs: ['Breadcrumbs','مسار الصفحة'],

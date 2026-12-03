@@ -30,6 +30,7 @@ const paths = {
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
   attendance: 'M4 4h16v17H4z M8 2v4 M16 2v4 M4 9h16 M8 14l2.5 2.5L16 12',
+  sparkle: 'M11 3l1.8 4.2L17 9l-4.2 1.8L11 15l-1.8-4.2L5 9l4.2-1.8z M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
 };
 
 export type IconName = keyof typeof paths;

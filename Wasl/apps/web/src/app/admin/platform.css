@@ -89,3 +89,6 @@
   .platform-dashboard-grid > .platform-stack { grid-template-columns: minmax(0, 1fr); }
   .platform-top-label, .platform-top-actions { gap: .3rem; }
 }
+
+/* Activity log */
+.platform-activity-detail { display: block; margin-block-start: .3rem; color: var(--ds-muted, #5b6474); font-weight: 400; font-size: .85rem; }

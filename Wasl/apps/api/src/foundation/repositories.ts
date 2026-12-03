@@ -41,6 +41,12 @@ export interface SchoolRepository {
   update(id: string, patch: Partial<Pick<School, 'name' | 'nameAr' | 'locale' | 'active'>>): Promise<School>;
   countPeople(schoolId: string, role: 'STUDENT' | 'TEACHER'): Promise<number>;
 }
+/** Platform audit trail. Append-only; available only inside the platform scope. */
+export interface ActivityRepository {
+  record(row: import('./entities').ActivityEvent): Promise<void>;
+  /** Newest first. */
+  list(filter: { schoolId?: string; action?: import('./entities').ActivityAction; skip: number; take: number }): Promise<{ rows: import('./entities').ActivityEvent[]; total: number }>;
+}
 export interface PeopleRepository {
   memberships(): Promise<Membership[]>;
   createMembership(row: Membership): Promise<Membership>;
@@ -128,7 +134,7 @@ export interface SupportRepository {
   /** Due-assessment counts for the whole section of a class, around one local day. */
   sectionLoad(assignmentId: string, day: string): Promise<{ sameDay: number; sameWeek: number }>;
 }
-export interface Repositories { readonly authentication: AuthenticationRepository; identity: IdentityRepository; schools: SchoolRepository; people: PeopleRepository; academics: AcademicRepository; content: ContentRepository; questions: QuestionRepository; links: LinkRepository; assessments: AssessmentRepository; files: FileRepository; communication: CommunicationRepository; support: SupportRepository }
+export interface Repositories { readonly authentication: AuthenticationRepository; identity: IdentityRepository; schools: SchoolRepository; people: PeopleRepository; academics: AcademicRepository; content: ContentRepository; questions: QuestionRepository; links: LinkRepository; assessments: AssessmentRepository; files: FileRepository; communication: CommunicationRepository; support: SupportRepository; readonly activity: ActivityRepository }
 /** A single atomic boundary for a complete service operation, including its scope checks. */
 export interface FoundationStorage {
   readonly driver: 'memory' | 'prisma';

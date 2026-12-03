@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import type { AiStatusDto, TutorAnswerDto } from '@wasl/shared';
 import type { AttendanceStatus, AttendanceSummaryDto, CatchUpPlanDto, ClassDto, ClassRef, DiscussionDetailDto, DiscussionDto, LearningPathDto, LessonProgressDto, Page, SkillMapDto, TimetableEntryDto } from '@wasl/shared';
 import { Button, Card, Field, Select, Txt, haptic, styles } from '../ui';
 import { enterAt, useRoleTheme } from '../theme';
@@ -8,7 +9,7 @@ import { useEducationMotion } from '../education';
 import { useConnected } from './context';
 
 /** Student and parent learning support on mobile. Same API and rules as the web app. */
-export const supportPages = ['timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance'];
+export const supportPages = ['timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance', 'tutor'];
 const DAYS: [string, string][] = [['الأحد', 'Sunday'], ['الاثنين', 'Monday'], ['الثلاثاء', 'Tuesday'], ['الأربعاء', 'Wednesday'], ['الخميس', 'Thursday'], ['الجمعة', 'Friday'], ['السبت', 'Saturday']];
 const STATUS: Record<AttendanceStatus, [string, string, string, string]> = {
   PRESENT: ['حاضر', 'Present', '#E3F7EC', '#11683B'], LATE: ['متأخر', 'Late', '#FFF4DC', '#8A5A00'],
@@ -68,6 +69,7 @@ export function NativeSupport() {
     case 'path': return <Path />;
     case 'catchup': return <CatchUp />;
     case 'discussions': return n.role === 'STUDENT' ? (n.route.id ? <Thread id={n.route.id} /> : <Discussions />) : null;
+    case 'tutor': return n.role === 'STUDENT' && !n.route.id ? <Tutor /> : null;
     default: return null;
   }
 }
@@ -213,6 +215,76 @@ function Thread({ id }: { id: string }) {
     {discussion.locked ? <Txt muted>{ar ? 'النقاش مغلق.' : 'This discussion is locked.'}</Txt> : <Card>
       <Field label={ar ? 'ردّك' : 'Your reply'} value={reply} multiline maxLength={5000} onChangeText={setReply} />
       <Button disabled={!reply.trim()} onPress={() => void n.run(() => n.api.call('discussions/' + id + '/posts', 'POST', { body: reply }), () => { setReply(''); load.retry(); }, false)}>{ar ? 'إرسال' : 'Send'}</Button>
+    </Card>}
+  </>;
+}
+
+/** The AI tutor: answers only from the published lessons of one class, and names the lessons it used. */
+function aiError(e: unknown, ar: boolean) {
+  const { status, message } = (e ?? {}) as { status?: number; message?: string };
+  if (status === 429 && /allowance/i.test(message ?? '')) return ar ? 'استخدمت كل أسئلة اليوم. جرّب غدًا.' : 'You have used today’s questions. Try tomorrow.';
+  if (status === 429) return ar ? 'المساعد مشغول الآن. حاول بعد قليل.' : 'The assistant is busy. Try again shortly.';
+  if (status === 503) return ar ? 'المساعد الذكي غير مفعّل بعد.' : 'The AI tutor is not switched on yet.';
+  if (status === 422) return ar ? 'لم يستطع المساعد المساعدة. جرّب صياغة أخرى.' : 'The assistant could not help. Try asking another way.';
+  return ar ? 'تعذّر الوصول إلى المساعد. حاول مرة أخرى.' : 'Could not reach the assistant. Please try again.';
+}
+type TutorMessage = { role: 'student' | 'tutor'; text: string; answer?: TutorAnswerDto };
+function Tutor() {
+  const n = useConnected();
+  const { ar } = n;
+  const r = useRoleTheme();
+  const classes = useApi<Page<ClassDto>>('me/classes?limit=100');
+  const status = useApi<AiStatusDto>('ai/status');
+  const [classId, setClassId] = useState('');
+  const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [usage, setUsage] = useState<{ used: number; limit: number }>();
+  useEffect(() => { setMessages([]); setError(''); }, [classId]);
+  if (!classes.data || !status.data) return <Loading error={classes.error ?? status.error} retry={() => { classes.retry(); status.retry(); }} />;
+  if (!status.data.enabled) return <Empty icon="✨" title={ar ? 'المساعد الذكي غير مفعّل بعد' : 'The AI tutor is not on yet'} text={ar ? 'سيظهر هنا عندما تفعّله المدرسة.' : 'It appears here once your school switches it on.'} />;
+  const quota = usage ?? status.data;
+  const left = Math.max(0, quota.limit - quota.used);
+  const ask = async () => {
+    const q = question.trim();
+    if (!q || !classId || busy) return;
+    const history = messages.slice(-12).map(m => ({ role: m.role, text: m.text.slice(0, 4000) }));
+    setMessages(list => [...list, { role: 'student', text: q }]);
+    setQuestion(''); setBusy(true); setError('');
+    try {
+      const answer = await n.api.call<TutorAnswerDto>('ai/tutor/ask', 'POST', { sectionSubjectId: classId, question: q, history, locale: ar ? 'ar' : 'en' });
+      setMessages(list => [...list, { role: 'tutor', text: answer.answer, answer }]);
+      setUsage(answer.usage);
+      haptic();
+    } catch (e) {
+      setError(aiError(e, ar)); setMessages(list => list.slice(0, -1)); setQuestion(q);
+    } finally { setBusy(false); }
+  };
+  return <>
+    <Card accent>
+      <Txt style={{ fontSize: 30 }}>✨</Txt>
+      <Txt style={{ fontWeight: '800', fontSize: 17 }}>{ar ? 'اسأل مساعدك الذكي' : 'Ask your AI tutor'}</Txt>
+      <Txt muted>{ar ? 'يجيب من دروس صفّك المنشورة فقط. في الواجبات يعطيك تلميحات بدل الحل.' : 'It answers only from your class’s published lessons. For homework it gives hints, not answers.'}</Txt>
+      <Txt style={{ fontWeight: '700', color: r.from }}>{ar ? `متبقٍ اليوم: ${left} من ${quota.limit}` : `Left today: ${left} of ${quota.limit}`}</Txt>
+      <Select label={ar ? 'المادة' : 'Subject'} value={classId} onChange={setClassId}
+        options={classes.data.items.map(c => ({ value: c.assignment.id, label: `${ar ? c.subject.nameAr || c.subject.nameEn : c.subject.nameEn || c.subject.nameAr} · ${c.section.name}` }))} />
+    </Card>
+    {messages.map((m, i) => <Card key={i} index={i} accent={m.role === 'tutor'}>
+      <Txt style={{ fontWeight: '700', color: m.role === 'tutor' ? r.from : undefined }}>{m.role === 'tutor' ? (ar ? 'المساعد الذكي' : 'AI tutor') : (ar ? 'أنت' : 'You')}</Txt>
+      <Txt>{m.text}</Txt>
+      {!!m.answer?.citations.length && <View style={{ gap: 6 }}>
+        <Txt muted>{ar ? 'من الدروس:' : 'From the lessons:'}</Txt>
+        {m.answer.citations.map((c, j) => <Pressable key={j} accessibilityRole="link" onPress={() => void n.go({ page: 'lessons', id: c.lessonId })}>
+          <Txt style={{ color: r.from, fontWeight: '700' }}>📖 {c.title}</Txt></Pressable>)}
+      </View>}
+    </Card>)}
+    {busy && <Txt muted accessibilityLiveRegion="polite">{ar ? 'المساعد يفكّر…' : 'The tutor is thinking…'}</Txt>}
+    {!!error && <Card><Txt accessibilityRole="alert">{error}</Txt></Card>}
+    {!!classId && <Card>
+      <Field label={ar ? 'سؤالك' : 'Your question'} value={question} multiline maxLength={2000} onChangeText={setQuestion} editable={left > 0} />
+      <Button disabled={busy || !left || !question.trim()} onPress={() => void ask()}>{ar ? 'اسأل' : 'Ask'}</Button>
+      {!!messages.length && <Button secondary disabled={busy} onPress={() => setMessages([])}>{ar ? 'محادثة جديدة' : 'New conversation'}</Button>}
     </Card>}
   </>;
 }

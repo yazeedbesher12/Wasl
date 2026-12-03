@@ -13,6 +13,7 @@ import { PlatformFeedback, usePlatformLanguage } from './state';
 const destinations = [
   { href: '/admin', label: 'overview', icon: 'dashboard' },
   { href: directoryPath, label: 'schools', icon: 'school' },
+  { href: '/admin/activity', label: 'activity', icon: 'clock' },
   { href: '/admin/settings', label: 'account', icon: 'user' },
 ] as const;
 

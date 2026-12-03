@@ -1,4 +1,5 @@
 import { FilesModule } from './files/files.module';
+import { AiModule } from './ai/ai.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -20,6 +21,7 @@ import { TenantInterceptor } from './tenancy/tenant.interceptor';
     AuthModule,
     FoundationModule,
     FilesModule,
+    AiModule,
   ],
   controllers: [HealthController, MeController],
   providers: [

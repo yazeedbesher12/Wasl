@@ -22,6 +22,16 @@ export type SchoolCreate = { locale?: Locale } & (
   { name?: never; nameAr: string; nameEn?: string | null }
 );
 export interface SchoolUpdate { name?: string; nameAr?: string | null; nameEn?: string | null; locale?: Locale; active?: boolean }
+export const ACTIVITY_ACTIONS = ['SCHOOL_CREATED', 'SCHOOL_UPDATED', 'SCHOOL_SUSPENDED', 'SCHOOL_REACTIVATED', 'ADMIN_ASSIGNED'] as const;
+export type ActivityAction = typeof ACTIVITY_ACTIONS[number];
+/** One platform administrator action. `fields` names what an update changed, never the values. */
+export interface ActivityEventDto {
+  id: string; action: ActivityAction; createdAt: string; fields: string[];
+  actor: { id: string; fullName: string } | null;
+  school: { id: string; name: string; nameAr: string | null } | null;
+  targetUser: { id: string; fullName: string } | null;
+}
+export interface ActivityQuery { page?: number; limit?: number; schoolId?: string; action?: ActivityAction }
 export interface UserDto { id: string; email: string; fullName: string; preferredLanguage: Locale; active: boolean; createdAt: string }
 export interface UserCreate { email: string; fullName: string; password: string; preferredLanguage?: Locale; role: SchoolRole }
 export interface ProfileUpdate { fullName?: string; preferredLanguage?: Locale }

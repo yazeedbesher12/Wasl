@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { registerPush, unregisterPush } from './push';
+import { useEffect, useRef, useState } from 'react';
+import { onNotificationTap, registerPush, unregisterPush } from './push';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -74,6 +74,9 @@ function Shell() {
     if (user?.activeSchoolId) void registerPush(n.api);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, user?.activeSchoolId]);
+  const openRef = useRef(n.go);
+  openRef.current = n.go;
+  useEffect(() => onNotificationTap(() => { void openRef.current({ page: 'notifications' }); }), []);
   return (
     <RoleThemeProvider role={role}>
     <SafeAreaView

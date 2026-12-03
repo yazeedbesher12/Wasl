@@ -25,7 +25,10 @@ export function SchoolScreen({ path }: { path: string[] }) {
   if (area === 'dashboard' && !id) return <Overview />;
   if ((area === 'profile' || area === 'settings') && !id) return <Account />;
   if (area === 'academics' && !id) return <AcademicHub />;
-  if (staffSupportAreas.includes(area as StaffSupportArea)) return id ? missing() : <StaffSupport area={area as StaffSupportArea} manage />;
+  if (staffSupportAreas.includes(area as StaffSupportArea)) {
+    if (area === 'discussions' && id && !verb && idPattern.test(id)) return <StaffSupport area="discussions" id={id} manage />;
+    return id ? missing() : <StaffSupport area={area as StaffSupportArea} manage />;
+  }
   if ((!Object.hasOwn(resources,area) && !isDirectory(area)) || extra) return missing();
   const config = resource(area);
   const back = safeBack(area,params.get('from'));

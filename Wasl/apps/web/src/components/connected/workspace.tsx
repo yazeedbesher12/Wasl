@@ -52,6 +52,7 @@ const pageIntro: Record<string, [string, string]> = {
   settings: ['معلومات حسابك.', 'Your account details.'],
   timetable: ['الحصص خلال أيام الأسبوع.', 'Lessons across the school week.'],
   discussions: ['اسأل وشارك مع صفّك ومعلّمك.', 'Ask and share with your class and teacher.'],
+  tutor: ['مساعد يشرح لك دروسك ويجيب عن أسئلتك.', 'A helper that explains your lessons and answers your questions.'],
   skills: ['مستوى الإتقان في كل مهارة، من النتائج المنشورة.', 'Mastery of each skill, from released results.'],
   path: ['خطوات مقترحة لتقوية المهارات التي تحتاج دعمًا.', 'Suggested steps to strengthen the skills that need support.'],
   catchup: ['ما فات من دروس ومهام، موزّعًا على أيام الدراسة.', 'Missed lessons and tasks, spread over study days.'],

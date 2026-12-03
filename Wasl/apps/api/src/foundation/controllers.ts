@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { FoundationService } from './foundation.service';
-import { AcademicListDto, ChildQueryDto, CreateAssignmentDto, CreateEnrollmentDto, CreateGradeDto, CreateLinkDto, CreateMembershipDto, CreateSchoolDto, CreateSectionDto, CreateSemesterDto, CreateSubjectDto, CreateUserDto, CreateYearDto, LinkListDto, LinkStateDto, ListDto, MembershipStateDto, PeopleListDto, ProfileDto, SchoolAdministratorDto, SchoolListDto, UpdateAssignmentDto, UpdateEnrollmentDto, UpdateGradeDto, UpdateSchoolDto, UpdateSectionDto, UpdateSemesterDto, UpdateSubjectDto, UpdateYearDto } from './dto';
+import { AcademicListDto, ActivityListDto, ChildQueryDto, CreateAssignmentDto, CreateEnrollmentDto, CreateGradeDto, CreateLinkDto, CreateMembershipDto, CreateSchoolDto, CreateSectionDto, CreateSemesterDto, CreateSubjectDto, CreateUserDto, CreateYearDto, LinkListDto, LinkStateDto, ListDto, MembershipStateDto, PeopleListDto, ProfileDto, SchoolAdministratorDto, SchoolListDto, UpdateAssignmentDto, UpdateEnrollmentDto, UpdateGradeDto, UpdateSchoolDto, UpdateSectionDto, UpdateSemesterDto, UpdateSubjectDto, UpdateYearDto } from './dto';
 import { AssignmentResponse, ChildResponse, ClassResponse, EnrollmentResponse, GradeResponse, LinkResponse, MembershipResponse, OverviewResponse, Respond, RosterResponse, SchoolResponse, SectionResponse, SemesterResponse, SubjectResponse, UserCreatedResponse, UserResponse, YearResponse } from './responses';
 
 @ApiTags('platform schools') @ApiBearerAuth() @Roles('PLATFORM_ADMIN') @Controller('admin/schools')
@@ -14,6 +14,11 @@ export class SchoolsController {
   @Post() @Respond(SchoolResponse, false, true) create(@CurrentUser() u: AuthUser, @Body() dto: CreateSchoolDto) { return this.service.createSchool(u,dto); }
   @Post(':id/administrator') @HttpCode(200) @Respond(UserCreatedResponse) administrator(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SchoolAdministratorDto) { return this.service.provisionAdministrator(u,id,dto); }
   @Patch(':id') @Respond(SchoolResponse) update(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSchoolDto) { return this.service.updateSchool(u,id,dto); }
+}
+@ApiTags('platform activity') @ApiBearerAuth() @Roles('PLATFORM_ADMIN') @Controller('admin/activity')
+export class ActivityController {
+  constructor(private service: FoundationService) {}
+  @Get() list(@CurrentUser() u: AuthUser, @Query() q: ActivityListDto) { return this.service.listActivity(u, q); }
 }
 @ApiTags('school people') @ApiBearerAuth() @Roles('SCHOOL_ADMIN') @Controller('users')
 export class UsersController {
@@ -111,4 +116,4 @@ export class ParentController {
   @Get() @Respond(ChildResponse, true) children(@CurrentUser() u: AuthUser, @Query() q: ListDto) { return this.service.children(u,q); }
   @Get(':id/overview') @Respond(OverviewResponse) overview(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Query() q: ChildQueryDto) { return this.service.childOverview(u,id,q.schoolId); }
 }
-export const foundationControllers = [SchoolsController, UsersController, MembershipsController, YearsController, SemestersController, GradesController, SectionsController, SubjectsController, AssignmentsController, EnrollmentsController, LinksController, AcademicViewsController, ParentController];
+export const foundationControllers = [SchoolsController, ActivityController,UsersController, MembershipsController, YearsController, SemestersController, GradesController, SectionsController, SubjectsController, AssignmentsController, EnrollmentsController, LinksController, AcademicViewsController, ParentController];

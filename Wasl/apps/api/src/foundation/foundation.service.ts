@@ -1,15 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import type { AcademicDtoMap, AcademicOverviewDto, ChildDto, ClassDto, Page, Role, RosterEntryDto } from '@wasl/shared';
+import type { AcademicDtoMap, AcademicOverviewDto, ActivityEventDto, ChildDto, ClassDto, Page, Role, RosterEntryDto } from '@wasl/shared';
 import { DEFAULT_LOCALE, isArabicSchoolName } from '@wasl/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { requireActor } from './authorization';
-import type { AcademicKind, AcademicMap, AcademicYear, Enrollment, ParentLink, PersonProfile, Section, SectionSubject, Semester } from './entities';
+import type { AcademicKind, AcademicMap, AcademicYear, ActivityAction, Enrollment, ParentLink, PersonProfile, Section, SectionSubject, Semester } from './entities';
 import { academicDto, linkDto, memberDto, schoolDto, userDto } from './mapping';
 import { STORAGE } from './repositories';
 import type { FoundationStorage, Repositories, SubjectAccess } from './repositories';
-import type { AcademicListDto, CreateLinkDto, CreateMembershipDto, CreateSchoolDto, CreateUserDto, LinkListDto, ListDto, PeopleListDto, ProfileDto, SchoolAdministratorDto, SchoolListDto, UpdateSchoolDto } from './dto';
+import type { AcademicListDto, ActivityListDto, CreateLinkDto, CreateMembershipDto, CreateSchoolDto, CreateUserDto, LinkListDto, ListDto, PeopleListDto, ProfileDto, SchoolAdministratorDto, SchoolListDto, UpdateSchoolDto } from './dto';
 
 const notFound = () => new NotFoundException('Record not found');
 const requireValue = <T>(value: T | undefined): T => { if (value === undefined) throw new BadRequestException('A required field is missing'); return value; };
@@ -62,7 +62,34 @@ export class FoundationService {
       checkSchoolNameFields(input);
       const nameAr = input.name === undefined ? requireArabicSchoolName(input.nameAr) : input.nameAr ?? null;
       const name = input.name ?? input.nameEn ?? requireArabicSchoolName(nameAr);
-      return schoolDto(await r.schools.create({ id: randomUUID(), name, nameAr, locale: input.locale ?? DEFAULT_LOCALE, active: true, createdAt: new Date() }));
+      const school = await r.schools.create({ id: randomUUID(), name, nameAr, locale: input.locale ?? DEFAULT_LOCALE, active: true, createdAt: new Date() });
+      await this.record(r, actor, 'SCHOOL_CREATED', school.id);
+      return schoolDto(school);
+    });
+  }
+  /** Writes the audit row inside the caller's transaction, so a failed change leaves no trace. */
+  private record(r: Repositories, actor: AuthUser, action: ActivityAction, schoolId: string | null, targetUserId: string | null = null, fields: string[] = []) {
+    return r.activity.record({ id: randomUUID(), actorId: actor.sub, action, schoolId, targetUserId, fields, createdAt: new Date() });
+  }
+  listActivity(actor: AuthUser, q: ActivityListDto): Promise<Page<ActivityEventDto>> {
+    return this.platform(actor, async r => {
+      const { rows, total } = await r.activity.list({ schoolId: q.schoolId, action: q.action, skip: (q.page - 1) * q.limit, take: q.limit });
+      const people = new Map<string, { id: string; fullName: string } | null>();
+      const schools = new Map<string, { id: string; name: string; nameAr: string | null } | null>();
+      const person = async (id: string | null) => {
+        if (!id) return null;
+        if (!people.has(id)) { const p = await r.identity.directoryPersonById(id); people.set(id, p && { id: p.id, fullName: p.fullName }); }
+        return people.get(id) ?? null;
+      };
+      const school = async (id: string | null) => {
+        if (!id) return null;
+        if (!schools.has(id)) { const s = await r.schools.get(id); schools.set(id, s && { id: s.id, name: s.name, nameAr: s.nameAr }); }
+        return schools.get(id) ?? null;
+      };
+      const items: ActivityEventDto[] = [];
+      for (const row of rows) items.push({ id: row.id, action: row.action, createdAt: row.createdAt.toISOString(), fields: row.fields,
+        actor: await person(row.actorId), school: await school(row.schoolId), targetUser: await person(row.targetUserId) });
+      return { items, total, page: q.page, limit: q.limit };
     });
   }
   updateSchool(actor: AuthUser, id: string, input: UpdateSchoolDto) {
@@ -78,7 +105,12 @@ export class FoundationService {
       } else if (input.name === undefined && school.name === school.nameAr && isArabicSchoolName(school.nameAr) && isArabicSchoolName(input.nameAr)) {
         patch.name = input.nameAr;
       }
-      return schoolDto(await r.schools.update(id, patch));
+      const before = { ...school }; // memory storage updates the same object in place
+      const updated = await r.schools.update(id, patch);
+      const changed = (['name', 'nameAr', 'locale'] as const).filter(key => patch[key] !== undefined && patch[key] !== before[key]);
+      if (changed.length) await this.record(r, actor, 'SCHOOL_UPDATED', id, null, changed.map(key => key === 'name' ? 'nameEn' : key));
+      if (patch.active !== undefined && patch.active !== before.active) await this.record(r, actor, patch.active ? 'SCHOOL_REACTIVATED' : 'SCHOOL_SUSPENDED', id);
+      return schoolDto(updated);
     });
   }
   async provisionAdministrator(actor: AuthUser, schoolId: string, input: SchoolAdministratorDto) {
@@ -100,6 +132,7 @@ export class FoundationService {
       const previous = (await r.people.memberships()).find(m => m.userId === userId && m.role === 'SCHOOL_ADMIN');
       if (previous?.active) throw new ConflictException('Administrator membership already exists');
       const membership = previous ? await r.people.setMembershipActive(previous.id, true) : await r.people.createMembership({ id: randomUUID(), userId: user.id, schoolId, role: 'SCHOOL_ADMIN', active: true, createdAt: new Date() });
+      await this.record(r, actor, 'ADMIN_ASSIGNED', schoolId, user.id);
       return { user: userDto(user), membership: memberDto(membership) };
     }, schoolId);
   }

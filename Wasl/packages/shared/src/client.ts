@@ -3,7 +3,9 @@ import type { LoginResponse, MeDto, TokenPair } from './index';
 import { ACADEMIC_PATHS } from './foundation';
 import type { AcademicCreate, AcademicDtoMap, AcademicKind, AcademicOverviewDto, AcademicUpdate, ChildDto, ClassDto, LessonCreate, LessonDto, LessonUpdate, LinkStatus, ListQuery, MembershipCreate, Page, ParentLinkCreate, ParentLinkDto, ProfileUpdate, PublishStatus, QuestionAuthorDto, QuestionBankCreate, QuestionBankDto, QuestionBankUpdate, QuestionCreate, QuestionSafeDto, QuestionType, QuestionUpdate, ResourceCreate, ResourceDto, ResourceType, ResourceUpdate, RosterEntryDto, SchoolAdministratorCreate, SchoolCreate, SchoolDto, SchoolMembershipDto, SchoolSummaryDto, SchoolUpdate, StorageHealthDto, UnitCreate, UnitDto, UnitUpdate, UserCreate, UserDto } from './foundation';
 import type { Role } from './index';
+import type { ActivityEventDto, ActivityQuery } from './foundation';
 import type * as S from './support';
+import type * as AI from './ai';
 import type { AssessmentAuthorDetailDto, AssessmentCreate, AssessmentDetailDto, AssessmentDto, AssessmentQuery, AssessmentQuestionsUpdate, AssessmentUpdate, GradeSubmissionInput, ReleasedResultDto, SaveAnswersInput, SubmissionDto, SubmissionQuery } from './assessment';
 
 /** Minimal typed API client shared by the web and mobile apps. */
@@ -61,6 +63,12 @@ export class WaslClient {
   school(id: string) { return this.request<SchoolSummaryDto>('/admin/schools/' + encodeURIComponent(id)); }
   createSchool(input: SchoolCreate) { return this.request<SchoolDto>('/admin/schools', { method: 'POST', body: JSON.stringify(input) }); }
   provisionSchoolAdministrator(id: string, input: SchoolAdministratorCreate) { return this.request<{ user: UserDto; membership: SchoolMembershipDto }>("/admin/schools/" + encodeURIComponent(id) + "/administrator", { method: "POST", body: JSON.stringify(input) }); }
+  activity(query?: ActivityQuery) { return this.request<Page<ActivityEventDto>>('/admin/activity' + this.query(query)); }
+  aiStatus() { return this.request<AI.AiStatusDto>('/ai/status'); }
+  askTutor(input: AI.TutorAsk) { return this.request<AI.TutorAnswerDto>('/ai/tutor/ask', { method: 'POST', body: JSON.stringify(input) }); }
+  aiDraftQuestions(input: AI.AiQuestionsRequest) { return this.request<AI.AiQuestionsDto>('/ai/teacher/questions', { method: 'POST', body: JSON.stringify(input) }); }
+  aiSummary(input: AI.AiSummaryRequest) { return this.request<AI.AiSummaryDto>('/ai/teacher/summary', { method: 'POST', body: JSON.stringify(input) }); }
+  aiRubric(input: AI.AiRubricRequest) { return this.request<AI.AiRubricDto>('/ai/teacher/rubric', { method: 'POST', body: JSON.stringify(input) }); }
   updateSchool(id: string, input: SchoolUpdate) { return this.request<SchoolDto>('/admin/schools/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(input) }); }
   users(query?: Pick<ListQuery, 'page' | 'limit' | 'search' | 'sort' | 'order' | 'active' | 'role'>) { return this.request<Page<UserDto>>('/users' + this.query(query)); }
   user(id: string) { return this.request<UserDto>('/users/' + encodeURIComponent(id)); }

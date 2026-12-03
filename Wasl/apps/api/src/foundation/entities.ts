@@ -10,6 +10,8 @@ export interface Person extends PersonProfile { passwordHash: string }
 export interface Membership { id: string; userId: string; schoolId: string | null; role: Role; active: boolean; createdAt: Date }
 export interface ParentLink { id: string; schoolId: string; parentId: string; studentId: string; status: LinkStatus; verifiedAt: Date | null; createdAt: Date }
 export interface SessionFamily { id: string; userId: string; revokedAt: Date | null }
+export type ActivityAction = 'SCHOOL_CREATED' | 'SCHOOL_UPDATED' | 'SCHOOL_SUSPENDED' | 'SCHOOL_REACTIVATED' | 'ADMIN_ASSIGNED';
+export interface ActivityEvent { id: string; actorId: string; action: ActivityAction; schoolId: string | null; targetUserId: string | null; fields: string[]; createdAt: Date }
 export interface RefreshRecord { id: string; userId: string; familyId: string; tokenHash: string; expiresAt: Date; revokedAt: Date | null; createdAt: Date }
 export interface AcademicYear { id: string; schoolId: string; name: string; startDate: Date; endDate: Date; archived: boolean }
 export interface Semester { id: string; schoolId: string; academicYearId: string; name: string; startDate: Date; endDate: Date }
@@ -55,5 +57,7 @@ export interface CatchUpItem { id: string; schoolId: string; planId: string; kin
 export interface SupportAlert { id: string; schoolId: string; sectionSubjectId: string; studentId: string; kind: AlertKind; metric: number; periodKey: string; status: AlertStatus; createdAt: Date; resolvedAt: Date | null }
 export interface InterventionPlan { id: string; schoolId: string; alertId: string | null; sectionSubjectId: string; studentId: string; teacherId: string; goal: string; actions: string; followUpOn: Date | null; status: InterventionStatus; createdAt: Date; updatedAt: Date }
 /** Rows addressed by a single id, written through the generic support table API. */
-export interface SupportMap { timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export type AiRequestKind = 'TUTOR' | 'QUESTIONS' | 'SUMMARY' | 'RUBRIC';
+export interface AiRequest { id: string; schoolId: string; userId: string; kind: AiRequestKind; inputTokens: number; outputTokens: number; createdAt: Date }
+export interface SupportMap { aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

@@ -1,3 +1,4 @@
-import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import { ActivityLog } from '@/components/platform/activity';
 
-export default function Page() { redirect('/admin'); }
+export default function Page() { return <Suspense><ActivityLog /></Suspense>; }

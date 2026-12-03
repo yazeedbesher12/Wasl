@@ -137,6 +137,20 @@ export class PrismaStorage implements FoundationStorage, OnModuleDestroy {
           consumeRefresh: async (tokenHash, now) => (await tx.refreshToken.updateMany({ where: { tokenHash, revokedAt: null, expiresAt: { gt: now } }, data: { revokedAt: now } })).count === 1,
         };
       },
+      get activity(): Repositories['activity'] {
+        platform();
+        return {
+          record: async data => { await tx.activityEvent.create({ data, select: { id: true } }); },
+          list: async ({ schoolId, action, skip, take }) => {
+            const filter = { ...(schoolId ? { schoolId } : {}), ...(action ? { action } : {}) };
+            const [rows, total] = await Promise.all([
+              tx.activityEvent.findMany({ where: filter, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip, take }),
+              tx.activityEvent.count({ where: filter }),
+            ]);
+            return { rows, total };
+          },
+        };
+      },
       schools: {
         list: () => { platform(); return tx.school.findMany(); }, get: id => tx.school.findUnique({ where: { id } }),
         create: data => { platform(); return tx.school.create({ data }); }, update: (id, data) => { platform(); return tx.school.update({ where: { id }, data }); },

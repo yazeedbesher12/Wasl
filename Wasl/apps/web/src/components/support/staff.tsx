@@ -25,6 +25,8 @@ const words: Record<string, [string, string]> = {
   catchupHelp: ['خطة من الدروس والمهام التي فاتت الطالب، مرتّبة حسب المهارات الأساسية وموزّعة حتى الموعد النهائي.', 'Missed lessons and tasks, foundations first, spread until the deadline.'],
   alertsHelp: ['يفحص الحضور والمواعيد والنتائج المنشورة، وينبّه إلى الطلبة الذين يحتاجون دعمًا.', 'Checks attendance, deadlines and released results to flag students who need support.'],
   discussionsHelp: ['أسئلة الطلبة وردودك داخل كل شعبة.', 'Student questions and your replies in each class.'],
+  discussionsAdminHelp: ['تابع نقاشات الشُعب، وأغلق أي نقاش يحتاج إلى إيقاف. المعلّمون والطلبة هم من يكتبون فيها.', 'Follow class discussions and lock any thread that needs to stop. Teachers and students write in them.'],
+  moderatorNote: ['بصفتك مديرًا للمدرسة يمكنك إغلاق النقاش أو إعادة فتحه، ولا يمكنك الرد فيه.', 'As a school administrator you can lock or reopen the discussion, but not reply in it.'],
   importHelp: ['ملف CSV بالأعمدة: email, fullName, role, password. كلمة المرور مطلوبة للحسابات الجديدة فقط. لا يُحفظ شيء إذا كان في الملف خطأ.', 'CSV columns: email, fullName, role, password. Passwords are needed only for new accounts. Nothing is saved if any row has an error.'],
   class: ['الشعبة والمادة', 'Class and subject'], choose: ['اختر', 'Choose'], all: ['الكل', 'All'], date: ['التاريخ', 'Date'], save: ['حفظ', 'Save'],
   student: ['الطالب', 'Student'], status: ['الحالة', 'Status'], note: ['ملاحظة', 'Note'], allPresent: ['الكل حاضر', 'Mark all present'],
@@ -83,7 +85,8 @@ function ClassPicker({ classes, value, onChange, optional = false }: { classes: 
 function Header({ area, children }: { area: StaffSupportArea; children?: ReactNode }) {
   const { t, role } = useCopy();
   const root = usePathname().split('/')[1];
-  const help = area === 'timetable' && role === 'TEACHER' ? 'timetableView' : area + 'Help';
+  const help = area === 'timetable' && role === 'TEACHER' ? 'timetableView'
+    : area === 'discussions' && role === 'SCHOOL_ADMIN' ? 'discussionsAdminHelp' : area + 'Help';
   return <><Breadcrumbs label={t('breadcrumbs')} items={[{ title: t('overview'), href: '/' + root }, { title: t(area) }]} />
     <PageHeader title={t(area)} description={t(help)} actions={children} /></>;
 }
@@ -433,9 +436,10 @@ function InterventionDialog({ alert, onClose, onSaved }: { alert: SupportAlertDt
 
 // ---------- Discussions (teacher moderation) ----------
 function StaffDiscussions({ id }: { id?: string }) {
-  const { t, ar } = useCopy();
+  const { t, ar, role } = useCopy();
   const classes = useClasses();
   const [classId, setClassId] = useState('');
+  const canPost = role !== 'SCHOOL_ADMIN';
   const list = useSchoolLoad(useCallback(() => client.discussions({ limit: 50, ...(classId ? { sectionSubjectId: classId } : {}) }), [classId]));
   const mutation = useSchoolMutation();
   const [form, setForm] = useState({ sectionSubjectId: '', title: '', body: '' });
@@ -444,7 +448,7 @@ function StaffDiscussions({ id }: { id?: string }) {
   const names = new Map((classes.data ?? []).map(c => [c.assignment.id, className(c, ar)]));
   return <><Header area="discussions" />
     <div className="teacher-flow staff-support">
-      {classes.data && <Surface title={t('newThread')}><form className="ds-surface-body teacher-flow" onSubmit={e => { e.preventDefault(); void mutation.run(async () => { await client.createDiscussion(form); setForm({ sectionSubjectId: '', title: '', body: '' }); list.retry(); }); }}>
+      {classes.data && canPost && <Surface title={t('newThread')}><form className="ds-surface-body teacher-flow" onSubmit={e => { e.preventDefault(); void mutation.run(async () => { await client.createDiscussion(form); setForm({ sectionSubjectId: '', title: '', body: '' }); list.retry(); }); }}>
         <ClassPicker classes={classes.data} value={form.sectionSubjectId} onChange={v => setForm({ ...form, sectionSubjectId: v })} />
         <TextField label={t('title')} required maxLength={200} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
         <TextAreaField label={t('body')} required maxLength={5000} rows={3} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} />
@@ -460,7 +464,8 @@ function StaffDiscussions({ id }: { id?: string }) {
     </div></>;
 }
 function ThreadView({ id, back }: { id: string; back: string }) {
-  const { t, locale } = useCopy();
+  const { t, locale, role } = useCopy();
+  const moderatorOnly = role === 'SCHOOL_ADMIN';
   const load = useSchoolLoad(useCallback(() => client.discussion(id), [id]));
   const mutation = useSchoolMutation();
   const [reply, setReply] = useState('');
@@ -473,7 +478,8 @@ function ThreadView({ id, back }: { id: string; back: string }) {
     {!data ? <Surface><RequestState error={load.error} retry={load.retry} /></Surface> : <div className="teacher-flow">
       <ul className="sp-conversation">{[{ id: data.discussion.id, author: data.discussion.author, body: data.discussion.body, createdAt: data.discussion.createdAt, authorRole: 'STUDENT' }, ...data.posts].map(p => <li key={p.id} className={'sp-bubble' + (p.authorRole === 'TEACHER' ? ' teacher' : '')}>
         <header><strong><bdi>{p.author.fullName}</bdi></strong><time dateTime={p.createdAt}>{formatSchoolDate(locale, p.createdAt, true)}</time></header><p>{p.body}</p></li>)}</ul>
-      {!data.discussion.locked && <Surface><form className="ds-surface-body teacher-flow" onSubmit={e => { e.preventDefault(); void mutation.run(async () => { await client.replyToDiscussion(id, reply); setReply(''); load.retry(); }); }}>
+      {moderatorOnly && <Surface><p className="ds-surface-body">{t('moderatorNote')}</p><MutationError error={mutation.error} /></Surface>}
+      {!data.discussion.locked && !moderatorOnly && <Surface><form className="ds-surface-body teacher-flow" onSubmit={e => { e.preventDefault(); void mutation.run(async () => { await client.replyToDiscussion(id, reply); setReply(''); load.retry(); }); }}>
         <TextAreaField label={t('reply')} required maxLength={5000} rows={3} value={reply} onChange={e => setReply(e.target.value)} />
         <MutationError error={mutation.error} />
         <ActionGroup><Button type="submit" variant="primary" disabled={mutation.busy}>{t('send')}</Button></ActionGroup>

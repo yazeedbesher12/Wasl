@@ -49,6 +49,16 @@ export function validateEnvironment(env: Record<string, unknown>) {
     catch { throw new Error('CORS_ORIGINS must contain explicit valid origins, never wildcards'); }
   }
   if (env.WASL_PUSH_ENABLED !== undefined && !['true', 'false'].includes(String(env.WASL_PUSH_ENABLED))) throw new Error('WASL_PUSH_ENABLED must be true or false');
+  // Optional AI service (apps/ai). Without WASL_AI_URL the AI endpoints answer 503.
+  const aiUrl = String(env.WASL_AI_URL ?? '').trim();
+  if (aiUrl) {
+    try { const url = new URL(aiUrl); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(); }
+    catch { throw new Error('WASL_AI_URL must be an http(s) URL without credentials'); }
+    const key = String(env.WASL_AI_SERVICE_KEY ?? '');
+    if (key.length < 32 || /change-me|placeholder/i.test(key)) throw new Error('WASL_AI_SERVICE_KEY must be a non-placeholder secret of at least 32 characters');
+  }
+  const aiDailyLimit = Number(env.WASL_AI_DAILY_LIMIT ?? 40);
+  if (!Number.isInteger(aiDailyLimit) || aiDailyLimit < 1 || aiDailyLimit > 1000) throw new Error('WASL_AI_DAILY_LIMIT must be 1..1000');
   const fileDriver = String(env.WASL_FILE_STORAGE_DRIVER ?? (production ? 's3' : 'local'));
   if (!['local', 's3'].includes(fileDriver)) throw new Error('WASL_FILE_STORAGE_DRIVER must be local or s3');
   if (production && fileDriver !== 's3') throw new Error('Production requires a private S3-compatible file store');
@@ -61,5 +71,5 @@ export function validateEnvironment(env: Record<string, unknown>) {
     }
     if (env.S3_FORCE_PATH_STYLE !== undefined && !['true', 'false'].includes(String(env.S3_FORCE_PATH_STYLE))) throw new Error('S3_FORCE_PATH_STYLE must be true or false');
   }
-  return { ...env, WASL_FILE_STORAGE_DRIVER: fileDriver, WASL_STORAGE_DRIVER: driver, JWT_ACCESS_SECONDS: seconds, JWT_REFRESH_TTL_DAYS: days, CORS_ORIGINS: origins.join(','), WASL_TRUSTED_PROXY_IPS: trustedProxies };
+  return { ...env, WASL_AI_URL: aiUrl.replace(/\/+$/, ''), WASL_AI_DAILY_LIMIT: aiDailyLimit, WASL_FILE_STORAGE_DRIVER: fileDriver, WASL_STORAGE_DRIVER: driver, JWT_ACCESS_SECONDS: seconds, JWT_REFRESH_TTL_DAYS: days, CORS_ORIGINS: origins.join(','), WASL_TRUSTED_PROXY_IPS: trustedProxies };
 }

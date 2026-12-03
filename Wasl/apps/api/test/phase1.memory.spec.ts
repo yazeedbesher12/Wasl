@@ -263,6 +263,34 @@ describe('Backend Phase 1 with isolated memory storage', () => {
       expect(newAdmin.user).toMatchObject({ activeSchoolId: school.body.id, activeRole: 'SCHOOL_ADMIN' });
     });
 
+    it('records platform school-management actions in the activity log, newest first', async () => {
+      const platform = await login(app, 'platform@wasl.test');
+      const auth = bearer(platform.accessToken);
+      const server = app.getHttpServer();
+      const school = await request(server).post('/api/v1/admin/schools').set('Authorization', auth).send({ nameAr: 'مدرسة سجل النشاط' });
+      await request(server).patch(`/api/v1/admin/schools/${school.body.id}`).set('Authorization', auth).send({ nameEn: 'Activity School', locale: 'en' });
+      await request(server).patch(`/api/v1/admin/schools/${school.body.id}`).set('Authorization', auth).send({ active: false });
+      await request(server).patch(`/api/v1/admin/schools/${school.body.id}`).set('Authorization', auth).send({ active: true });
+      // A no-op update writes no event.
+      await request(server).patch(`/api/v1/admin/schools/${school.body.id}`).set('Authorization', auth).send({ locale: 'en' });
+      const email = `qa-activity-${randomUUID()}@wasl.test`;
+      await request(server).post(`/api/v1/admin/schools/${school.body.id}/administrator`).set('Authorization', auth).send({ email, fullName: 'سجى عمر', password: TEST_PASSWORD });
+
+      const log = await request(server).get('/api/v1/admin/activity').set('Authorization', auth).query({ schoolId: school.body.id });
+      expect(log.status).toBe(200);
+      expect(log.body.total).toBe(5);
+      expect(log.body.items.map((e: { action: string }) => e.action)).toEqual(['ADMIN_ASSIGNED', 'SCHOOL_REACTIVATED', 'SCHOOL_SUSPENDED', 'SCHOOL_UPDATED', 'SCHOOL_CREATED']);
+      expect(log.body.items[0]).toMatchObject({ targetUser: { fullName: 'سجى عمر' }, school: { id: school.body.id, nameAr: 'مدرسة سجل النشاط' }, actor: { id: platform.user.id } });
+      expect(log.body.items[3].fields.sort()).toEqual(['locale', 'nameEn']);
+
+      const filtered = await request(server).get('/api/v1/admin/activity').set('Authorization', auth).query({ action: 'SCHOOL_SUSPENDED', limit: 1 });
+      expect(filtered.body.items.every((e: { action: string }) => e.action === 'SCHOOL_SUSPENDED')).toBe(true);
+      expect((await request(server).get('/api/v1/admin/activity').set('Authorization', auth).query({ action: 'DELETED' })).status).toBe(400);
+
+      const schoolAdmin = await login(app, 'admin1@wasl.test');
+      expect((await request(server).get('/api/v1/admin/activity').set('Authorization', bearer(schoolAdmin.accessToken))).status).toBe(403);
+    });
+
     it('creates a school user and initial membership without exposing the password hash', async () => {
       const admin = await login(app, 'admin1@wasl.test');
       const email = `qa-student-${randomUUID()}@wasl.test`;

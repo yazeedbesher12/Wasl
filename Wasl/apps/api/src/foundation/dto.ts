@@ -1,8 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDefined, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { ENROLLMENT_STATUSES, LINK_STATUSES, PUBLISH_STATUSES, QUESTION_TYPES, RESOURCE_TYPES, SCHOOL_ROLES } from '@wasl/shared';
-import type { EnrollmentStatus, LinkStatus, Locale, PublishStatus, QuestionType, ResourceType, SchoolRole } from '@wasl/shared';
+import { ACTIVITY_ACTIONS, ENROLLMENT_STATUSES, LINK_STATUSES, PUBLISH_STATUSES, QUESTION_TYPES, RESOURCE_TYPES, SCHOOL_ROLES } from '@wasl/shared';
+import type { ActivityAction, EnrollmentStatus, LinkStatus, Locale, PublishStatus, QuestionType, ResourceType, SchoolRole } from '@wasl/shared';
 
 export const Trim = () => Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value);
 export const Email = () => Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toLowerCase() : value);
@@ -14,6 +14,12 @@ export class ListDto {
   @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) order: 'asc' | 'desc' = 'asc';
 }
 export class SchoolListDto extends ListDto { @ApiPropertyOptional({ enum: ['true', 'false'] }) @IsOptional() @IsIn(['true', 'false']) active?: 'true' | 'false'; }
+export class ActivityListDto {
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000000) page = 1;
+  @ApiPropertyOptional({ default: 20, maximum: 100 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 20;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() schoolId?: string;
+  @ApiPropertyOptional({ enum: [...ACTIVITY_ACTIONS] }) @IsOptional() @IsIn([...ACTIVITY_ACTIONS]) action?: ActivityAction;
+}
 export class PeopleListDto extends SchoolListDto { @ApiPropertyOptional({ enum: [...SCHOOL_ROLES] }) @IsOptional() @IsIn([...SCHOOL_ROLES]) role?: SchoolRole; }
 export class AcademicListDto extends ListDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() sectionId?: string;

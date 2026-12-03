@@ -358,7 +358,7 @@ function useStateValue() {
         else if (catalog[source]) references[source] = await all<Row>(catalog[source].path);
       }
       // Learning-support screens load their own data.
-      if (['dashboard', 'academics', 'children', 'profile', 'more', 'timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance'].includes(key))
+      if (['dashboard', 'academics', 'children', 'profile', 'more', 'timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance', 'tutor'].includes(key))
         return { references, data: [] };
       if (role === 'PARENT' && !child && key !== 'notifications') return { references, data: [] };
       if (key === 'classes') {

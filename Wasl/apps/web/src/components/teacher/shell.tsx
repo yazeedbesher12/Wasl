@@ -17,12 +17,13 @@ const groups = [
   { label:'assessmentGroup', items:['banks','questions','assessments','submissions','gradebook'] },
   { label:'learningSupport', items:['attendance','skills','paths','catchup','alerts'] },
   { label:'communication', items:['discussions','announcements','notifications'] },
+  { label:'aiGroup', items:['ai'] },
   { label:'personalAccount', items:['profile'] },
 ] as const;
 const icons: Record<Area,IconName> = {
   dashboard:'dashboard', classes:'school', units:'cap', lessons:'cap', resources:'school', banks:'cap', questions:'edit',
   assessments:'edit', submissions:'users', gradebook:'check', announcements:'alert', notifications:'alert', profile:'user',
-  timetable:'calendar', attendance:'attendance', skills:'star', paths:'route', catchup:'clock', alerts:'flag', discussions:'chat',
+  timetable:'calendar', attendance:'attendance', skills:'star', paths:'route', catchup:'clock', alerts:'flag', discussions:'chat', ai:'sparkle',
 };
 export function useTeacherCopy() {
   const { locale } = useApiSession();

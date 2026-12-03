@@ -183,7 +183,8 @@ export function createWaslProxy(state: SessionState, fetchUpstream: typeof fetch
           body,
           cache: 'no-store',
           redirect: 'error',
-          signal: AbortSignal.timeout(20000),
+          // AI answers come from a model and can take longer than ordinary requests.
+          signal: AbortSignal.timeout(route.startsWith('ai/') ? 120_000 : 20000),
         });
       if (route !== 'auth/login' && !active(slot))
         return NextResponse.json({ message: 'Session ended' }, { status: 401, headers: noStore });

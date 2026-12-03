@@ -6,9 +6,10 @@ import type { AttendanceStatus, AttendanceSummaryDto, CatchUpPlanDto, ClassDto, 
 import { errorText } from '@/lib/connected/http';
 import { client, useApiSession } from './session';
 import { CountUp, Stagger, StaggerItem } from '../motion';
+import { Tutor } from './tutor';
 
 /** Student and parent learning-support pages, inside the connected workspace. */
-export const supportPages = ['timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance'];
+export const supportPages = ['timetable', 'discussions', 'skills', 'path', 'catchup', 'attendance', 'tutor'];
 const DAYS: [string, string][] = [['الأحد', 'Sunday'], ['الاثنين', 'Monday'], ['الثلاثاء', 'Tuesday'], ['الأربعاء', 'Wednesday'], ['الخميس', 'Thursday'], ['الجمعة', 'Friday'], ['السبت', 'Saturday']];
 const STATUS: Record<AttendanceStatus, [string, string]> = { PRESENT: ['حاضر', 'Present'], LATE: ['متأخر', 'Late'], ABSENT: ['غائب', 'Absent'], EXCUSED: ['غياب بعذر', 'Excused'] };
 const LEVEL: Record<string, [string, string]> = { mastered: ['متقن', 'Mastered'], developing: ['قيد التطوّر', 'Developing'], weak: ['يحتاج دعمًا', 'Needs support'], unassessed: ['لم يُقيَّم بعد', 'Not assessed yet'] };
@@ -50,6 +51,7 @@ export function LearnerSupport({ page, role, child, school, id, href }: { page: 
     case 'path': return <Path {...props} />;
     case 'catchup': return <CatchUp {...props} />;
     case 'discussions': return parent ? null : id ? <Thread id={id} ar={ar} href={href} /> : <Discussions ar={ar} href={href} />;
+    case 'tutor': return parent || id ? null : <Tutor href={href} />;
     default: return null;
   }
 }

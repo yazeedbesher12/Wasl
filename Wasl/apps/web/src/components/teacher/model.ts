@@ -3,7 +3,7 @@ import { ASSESSMENT_STATUSES, ASSESSMENT_TYPES, PUBLISH_STATUSES, QUESTION_TYPES
 import { catalog, type Row } from '@/lib/connected/catalog';
 import { translate } from '@/components/school/model';
 
-export const teacherAreas = ['dashboard','classes','timetable','units','lessons','resources','banks','questions','assessments','submissions','gradebook','attendance','skills','paths','catchup','alerts','discussions','announcements','notifications','profile'] as const;
+export const teacherAreas = ['dashboard','classes','timetable','units','lessons','resources','banks','questions','assessments','submissions','gradebook','attendance','skills','paths','catchup','alerts','discussions','announcements','notifications','ai','profile'] as const;
 export type Area = typeof teacherAreas[number];
 export const pageSize = 15;
 export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -91,6 +91,7 @@ const words: Record<string, readonly [string, string]> = {
   yes: ['Yes','نعم'], no: ['No','لا'],
   studentSearch: ['Search students','البحث عن طالب'],
   offlineAllowed: ['Allow offline access','السماح بالوصول دون اتصال'],
+  ai: ['AI tools','أدوات الذكاء الاصطناعي'], aiGroup: ['AI assistant','المساعد الذكي'],
 };
 export const copy = (locale: Locale, key: string) => words[key]?.[locale === 'ar' ? 1 : 0] ?? translate(locale,key);
 

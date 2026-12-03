@@ -5,6 +5,29 @@ import * as Notifications from 'expo-notifications';
 type Api = { call: <T>(path: string, method?: string, body?: unknown) => Promise<T> };
 let registered: string | undefined;
 
+// Show alerts that arrive while the app is open, instead of dropping them silently.
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  });
+}
+
+/** Android 13+ shows the permission prompt only after a channel exists. */
+async function ensureAndroidChannel() {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync('default', {
+    name: 'Wasl',
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
+
+/** Opens the in-app notifications list when the person taps a push alert. Returns the unsubscribe function. */
+export function onNotificationTap(open: () => void) {
+  if (Platform.OS === 'web') return () => {};
+  const subscription = Notifications.addNotificationResponseReceivedListener(() => open());
+  return () => subscription.remove();
+}
+
 /**
  * Registers this device's Expo push token for the signed-in member.
  * Push needs the user's permission and an EAS project id (app.json extra.eas.projectId);
@@ -13,6 +36,7 @@ let registered: string | undefined;
 export async function registerPush(api: Api) {
   if (Platform.OS === 'web') return;
   try {
+    await ensureAndroidChannel();
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') return;

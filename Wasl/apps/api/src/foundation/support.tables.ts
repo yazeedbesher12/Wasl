@@ -15,6 +15,7 @@ export const SUPPORT_MUTABLE: { [K in SupportKind]: readonly (keyof SupportMap[K
   items: ['doneAt'],
   alerts: ['status', 'metric', 'resolvedAt'],
   interventions: ['goal', 'actions', 'followUpOn', 'status', 'updatedAt'],
+  aiRequests: [],
 };
 
 export function mutablePatch<K extends SupportKind>(kind: K, row: SupportMap[K]): Partial<SupportMap[K]> {
@@ -25,7 +26,7 @@ export function mutablePatch<K extends SupportKind>(kind: K, row: SupportMap[K])
 
 export const emptySupportTables = (): { [K in SupportKind]: SupportMap[K][] } => ({
   timetable: [], discussions: [], posts: [], devices: [], attendance: [], progress: [], skills: [], evidence: [],
-  rules: [], plans: [], items: [], alerts: [], interventions: [],
+  rules: [], plans: [], items: [], alerts: [], interventions: [], aiRequests: [],
 });
 
 /** Local calendar day in the school time zone (Asia/Hebron), as YYYY-MM-DD. */
