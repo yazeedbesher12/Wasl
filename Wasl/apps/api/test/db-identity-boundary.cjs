@@ -206,7 +206,8 @@ test('actual PostgreSQL execution credentials enforce the identity boundary', as
         const authentication = r.authentication;
         const original = authentication[method];
         authentication[method] = (...args) => before(original, args);
-        return action({ ...r, authentication });
+        // Spreading the repositories would invoke getters for other scopes.
+        return action(Object.create(r, { authentication: { value: authentication } }));
       }) };
     }
     const issuing = new AuthService(wrap('consumeRefresh', async (consume, args) => {
