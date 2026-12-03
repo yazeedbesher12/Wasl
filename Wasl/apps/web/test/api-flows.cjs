@@ -289,6 +289,189 @@ async function main() {
     await verifySchoolAdmin(admin.page, base, { artifactRoot: process.env.WASL_TEST_ARTIFACTS });
     return;
   }
+  if (process.argv.includes('--platform-school-only')) {
+    const platform = await signIn('platform@wasl.test');
+    const page = platform.page;
+    await page.goto(base + '/admin/schools/new');
+    await save(page, { nameEn: 'Acceptance new school', nameAr: 'مدرسة القبول الجديدة', locale: 'en' });
+    await page.getByRole('heading', { name: 'Acceptance new school', exact: true }).waitFor();
+    const schoolId = new URL(page.url()).pathname.split('/').pop();
+    assert.equal((await browserJson(page, 'admin/schools/' + schoolId)).status, 200);
+    await page.getByRole('textbox', { name: 'Email address' }).fill('platform@wasl.test');
+    await page.getByRole('button', { name: 'Assign administrator' }).click();
+    await page.getByText('School administrator assigned.', { exact: true }).waitFor();
+    await page.goto(base + '/admin/settings');
+    await page.getByRole('textbox', { name: 'Full name' }).fill('Acceptance Platform Admin');
+    await page.getByRole('combobox', { name: 'Preferred language' }).selectOption('en');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('Profile saved.', { exact: true }).waitFor();
+    assert.equal((await browserJson(page, 'me')).body.fullName, 'Acceptance Platform Admin');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+    await page.waitForURL('**/login');
+    const assigned = await signIn('platform@wasl.test');
+    await assigned.page.goto(base + '/admin/settings');
+    const membership = assigned.page.getByRole('option', { name: 'Acceptance new school · School admin', exact: true });
+    await membership.waitFor({ state: 'attached' });
+    await assigned.page.getByRole('combobox', { name: 'Access role' }).selectOption(await membership.getAttribute('value'));
+    await assigned.page.getByRole('button', { name: 'Switch workspace' }).click();
+    await assigned.page.waitForURL((url) => url.pathname === '/school/dashboard');
+    const me = (await browserJson(assigned.page, 'me')).body;
+    assert.equal(me.activeRole, 'SCHOOL_ADMIN');
+    assert.equal(me.activeSchoolId, schoolId);
+    await assigned.page.locator('.school-header-start bdi[title="Acceptance new school"]').waitFor();
+    console.log('PASS independent new school, administrator assignment, account save, fresh sign-in and workspace visibility');
+    return;
+  }
+  if (process.argv.includes('--support-only')) {
+    const admin = await signIn('admin1@wasl.test');
+    const teacher = await signIn('teacher1@wasl.test');
+    const student = await signIn('student1@wasl.test');
+    const parent = await signIn('parent@wasl.test');
+    const check = async (name, fn) => {
+      try { await fn(); console.log('PASS support UI ' + name); }
+      catch (error) {
+        console.error('FAIL support UI ' + name + ': ' + error.stack);
+        console.error('CURRENT ' + active?.page?.url() + ' ' +
+          (await active?.page?.locator('main').innerText().catch(() => '')).slice(0, 1000));
+        process.exitCode = 1;
+      }
+    };
+    const chooseClass = async (page) => {
+      const picker = page.getByRole('combobox', { name: 'Class and subject' }).first();
+      await picker.locator('option[value]:not([value=""])').first().waitFor({ state: 'attached' });
+      await picker.selectOption({ index: 1 });
+    };
+    await check('CSV preview, rejection and import', async () => {
+      await activate(admin);
+      await admin.page.goto(base + '/school/import');
+      const csv = admin.page.getByRole('textbox', { name: 'File content' });
+      await csv.fill('email,fullName,role,password\ninvalid-email,Acceptance Invalid,STUDENT,' + password);
+      await admin.page.getByRole('button', { name: 'Check file' }).click();
+      await admin.page.getByText('Fix the rows with errors and try again. Nothing was saved.').waitFor();
+      await csv.fill('email,fullName,role,password\nacceptance-import@wasl.test,Acceptance Imported Student,STUDENT,' + password);
+      await admin.page.getByRole('button', { name: 'Check file' }).click();
+      await admin.page.getByText('The file is valid and ready to import.').waitFor();
+      await admin.page.getByRole('button', { name: 'Import', exact: true }).click();
+      await admin.page.getByText('Import complete.').waitFor();
+      await admin.page.goto(base + '/school/students');
+      await admin.page.getByText('Acceptance Imported Student').first().waitFor();
+    });
+    await check('timetable from administrator to teacher, student and parent', async () => {
+      await activate(admin);
+      await admin.page.goto(base + '/school/timetable');
+      await admin.page.getByText('No periods yet').waitFor();
+      await chooseClass(admin.page);
+      await admin.page.getByRole('textbox', { name: 'Room' }).fill('Acceptance Room');
+      await admin.page.getByRole('button', { name: 'Add period' }).click();
+      await admin.page.getByText('Acceptance Room').waitFor();
+      await admin.page.getByRole('button', { name: 'Add period' }).click();
+      await admin.page.getByRole('alert').first().waitFor();
+      assert.equal(await admin.page.getByText('Acceptance Room').count(), 1);
+      for (const [person, route] of [[teacher, '/teacher/timetable'], [student, '/student/timetable'], [parent, '/parent/timetable?child=' + id(112) + '&school=' + id(1)]]) {
+        await activate(person); await person.page.goto(base + route);
+        console.log('CHECK timetable receiver ' + route);
+        await person.page.getByText('Acceptance Room').waitFor();
+      }
+    });
+    await check('attendance from administrator to student and parent', async () => {
+      await activate(admin);
+      await admin.page.goto(base + '/school/attendance');
+      await chooseClass(admin.page);
+      await admin.page.getByRole('radiogroup', { name: 'آدم خليل' }).getByLabel('Absent').check();
+      await admin.page.getByRole('button', { name: 'Save attendance' }).click();
+      await admin.page.getByText('Absent 1').waitFor();
+      for (const [person, route] of [[student, '/student/attendance'], [parent, '/parent/attendance?child=' + id(112) + '&school=' + id(1)]]) {
+        await activate(person); await person.page.goto(base + route);
+        console.log('CHECK attendance receiver ' + route);
+        await person.page.getByText('Absent').first().waitFor();
+      }
+    });
+    await check('student discussion, teacher reply and lock', async () => {
+      await activate(student); await student.page.goto(base + '/student/discussions');
+      await student.page.getByRole('combobox', { name: 'Subject' }).selectOption({ index: 1 });
+      await student.page.getByRole('textbox', { name: 'Title' }).fill('Acceptance discussion');
+      await student.page.getByRole('textbox', { name: 'Question' }).fill('How do I solve this?');
+      await student.page.getByRole('button', { name: 'Post question' }).click();
+      await student.page.getByRole('link', { name: /Acceptance discussion/ }).waitFor();
+      await activate(teacher); await teacher.page.goto(base + '/teacher/discussions');
+      await teacher.page.getByRole('link', { name: 'Acceptance discussion' }).click();
+      await teacher.page.getByRole('textbox', { name: 'Your reply' }).fill('Start with the first step.');
+      await teacher.page.getByRole('button', { name: 'Send' }).click();
+      await teacher.page.getByText('Start with the first step.').waitFor();
+      await teacher.page.getByRole('button', { name: 'Lock discussion' }).click();
+      await teacher.page.getByRole('button', { name: 'Unlock discussion' }).waitFor();
+      await activate(student); await student.page.goto(base + '/student/discussions');
+      await student.page.getByRole('link', { name: /Acceptance discussion/ }).click();
+      await student.page.getByText('Start with the first step.').waitFor();
+      await student.page.getByText('Discussion locked').waitFor();
+      assert.equal(await student.page.getByRole('button', { name: 'Send' }).count(), 0);
+    });
+    await check('student lesson completion reaches teacher progress', async () => {
+      await activate(student); await student.page.goto(base + '/student/lessons/' + id(408));
+      await student.page.getByRole('button', { name: 'I finished this lesson' }).click();
+      await student.page.getByRole('status').filter({ hasText: 'You finished this lesson' }).waitFor();
+      await activate(teacher); await teacher.page.goto(base + '/teacher/attendance');
+      await chooseClass(teacher.page);
+      await teacher.page.locator('.staff-cell').getByText('100%').waitFor();
+    });
+    await check('teacher skill creation and question tagging', async () => {
+      await activate(teacher); await teacher.page.goto(base + '/teacher/skills');
+      await chooseClass(teacher.page);
+      await teacher.page.getByRole('textbox', { name: 'Arabic name' }).fill('مهارة القبول');
+      await teacher.page.getByRole('textbox', { name: 'English name' }).fill('Acceptance skill');
+      await teacher.page.getByRole('button', { name: 'Add skill' }).click();
+      await teacher.page.getByText('Acceptance skill').first().waitFor();
+      await teacher.page.getByRole('combobox', { name: 'Question bank' }).selectOption({ index: 1 });
+      const tag = teacher.page.getByRole('button', { name: 'Acceptance skill' });
+      await tag.click();
+      await teacher.page.getByRole('button', { name: 'Save tags' }).click();
+      await teacher.page.reload();
+      await chooseClass(teacher.page);
+      await teacher.page.getByRole('combobox', { name: 'Question bank' }).selectOption({ index: 1 });
+      await teacher.page.getByRole('button', { name: 'Acceptance skill' }).waitFor();
+      assert.equal(await teacher.page.getByRole('button', { name: 'Acceptance skill' }).getAttribute('aria-pressed'), 'true');
+    });
+    await check('teacher learning path rule control', async () => {
+      await activate(teacher); await teacher.page.goto(base + '/teacher/paths');
+      await chooseClass(teacher.page);
+      await teacher.page.getByRole('combobox', { name: 'Skill' }).selectOption({ index: 1 });
+      await teacher.page.getByRole('combobox', { name: 'Suggested lesson' }).selectOption({ index: 1 });
+      await teacher.page.getByRole('textbox', { name: 'Message for the student' }).fill('Review the introduction.');
+      await teacher.page.getByRole('button', { name: 'Add rule' }).click();
+      await teacher.page.getByText('Review the introduction.').waitFor();
+      await teacher.page.getByRole('button', { name: 'Pause' }).click();
+      await teacher.page.getByRole('button', { name: 'Resume' }).waitFor();
+      await teacher.page.getByRole('button', { name: 'Resume' }).click();
+      await teacher.page.getByRole('button', { name: 'Pause' }).waitFor();
+    });
+    await check('catch-up preview and student/parent receipt', async () => {
+      await activate(teacher); await teacher.page.goto(base + '/teacher/catchup');
+      await chooseClass(teacher.page);
+      await teacher.page.getByRole('combobox', { name: 'Student' }).selectOption({ index: 1 });
+      await teacher.page.getByRole('textbox', { name: 'Absent from' }).fill('2026-09-01');
+      await teacher.page.getByRole('textbox', { name: 'Absent until' }).fill('2026-09-10');
+      await teacher.page.getByRole('button', { name: 'Preview plan' }).click();
+      await teacher.page.getByRole('button', { name: 'Create plan' }).waitFor();
+      await teacher.page.getByRole('button', { name: 'Create plan' }).click();
+      await teacher.page.locator('.staff-plans').getByText('آدم خليل').waitFor();
+      await activate(student); await student.page.goto(base + '/student/catchup');
+      await student.page.getByText('Fictional open practice').waitFor();
+      await student.page.getByRole('checkbox').first().click();
+      await student.page.locator('.sp-plan').getByText('100%').waitFor();
+      await activate(parent);
+      await parent.page.goto(base + '/parent/catchup?child=' + id(112) + '&school=' + id(1));
+      await parent.page.getByText('Fictional open practice').waitFor();
+      await parent.page.locator('.sp-plan').getByText('100%').waitFor();
+    });
+    await check('zero-data alert scan controls', async () => {
+      for (const [person, route] of [[admin, '/school/alerts'], [teacher, '/teacher/alerts']]) {
+        await activate(person); await person.page.goto(base + route);
+        await person.page.getByRole('button', { name: 'Scan now' }).click();
+        await person.page.getByRole('status').filter({ hasText: 'Scan complete. New alerts:' }).waitFor();
+      }
+    });
+    return;
+  }
   const teacher = await signIn('teacher1@wasl.test');
   const student = await signIn('student1@wasl.test', 390);
   const parent = await signIn('parent@wasl.test');

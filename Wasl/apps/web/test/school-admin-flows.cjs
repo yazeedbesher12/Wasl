@@ -294,17 +294,27 @@ async function verifySchoolAdmin(page, origin, { artifactRoot, secondarySchoolId
   await page.locator('html[lang=ar][dir=rtl]').waitFor();
   await page.reload();
   await page.locator('html[lang=ar][dir=rtl]').waitFor();
+  for (const [locale, width] of [['ar',390],['en',390],['ar',1440],['en',1440]]) {
+    await page.setViewportSize({ width,height:844 });
+    await language.selectOption(locale);
+    await visit('dashboard');
+    await page.locator('.school-metrics .ds-metric').first().waitFor();
+    const layout = await page.evaluate(() => {
+      const language = document.querySelector('.school-header-actions select').getBoundingClientRect();
+      const profile = document.querySelector('.school-identity').getBoundingClientRect();
+      const [first,second] = document.querySelectorAll('.school-metrics .ds-metric');
+      return { languageWidth: language.width,
+        controlsSeparated: language.right <= profile.left || profile.right <= language.left,
+        metricsShareRow: first.offsetTop === second.offsetTop,
+        documentWidth: document.documentElement.scrollWidth };
+    });
+    assert.ok(layout.languageWidth >= 60 && layout.controlsSeparated && layout.metricsShareRow &&
+      layout.documentWidth <= width, `${locale} School Admin layout at ${width}px: ${JSON.stringify(layout)}`);
+    if (artifactRoot) await page.screenshot({ path: path.join(artifactRoot, `school-admin-dashboard-${locale}-${width}.png`), fullPage: true });
+  }
   await page.setViewportSize({ width:390,height:844 });
+  await language.selectOption('ar');
   await visit('dashboard');
-  await page.locator('.school-metrics .ds-metric').first().waitFor();
-  const compactLayout = await page.evaluate(() => {
-    const language = document.querySelector('.school-header-actions select').getBoundingClientRect();
-    const profile = document.querySelector('.school-identity').getBoundingClientRect();
-    const [first,second] = document.querySelectorAll('.school-metrics .ds-metric');
-    return language.width >= 60 && profile.right <= language.left &&
-      first.getBoundingClientRect().top === second.getBoundingClientRect().top;
-  });
-  assert.ok(compactLayout, 'RTL header controls stay separate and mobile metrics fit two columns');
   await page.getByRole('button', { name:'فتح قائمة التنقّل' }).click();
   const drawer = page.getByRole('dialog');
   await drawer.locator('summary').filter({ hasText:'شؤون الطلبة' }).click();
