@@ -5,11 +5,11 @@ const { resolve } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '../../..');
-const env = readFileSync(resolve(root, '.env.postgres.local'), 'utf8');
+const env = readFileSync(resolve(root, process.env.WASL_DEV_ENV_FILE || '.env.postgres.local'), 'utf8');
 const password = /^WASL_DEV_ADMIN_PASSWORD=([a-f0-9]{48})$/m.exec(env)?.[1];
 assert(password, 'A configured local demo password is required.');
-const base = 'http://127.0.0.1:3000';
-const artifact = resolve(root, '.verification/local-demo');
+const base = new URL(process.env.WASL_TEST_WEB_URL || 'http://127.0.0.1:3000').origin;
+const artifact = resolve(root, process.env.WASL_TEST_ARTIFACTS || '.verification/local-demo');
 const fixture = (name) => readFileSync(resolve(root, 'apps/api/prisma/demo-fixtures', name));
 const id = (n) => `de000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const demoRows = (page) => page.items.filter(row => (row.id ?? row.assignment?.id)?.startsWith('de000000-'));
@@ -43,6 +43,7 @@ async function login(browser, email, rolePath) {
   assert.equal((await response).status(), 200, `Login: ${email}`);
   await page.waitForURL(url => !url.pathname.startsWith('/login'));
   assert(new URL(page.url()).pathname.startsWith(rolePath), `Expected ${rolePath}, got ${page.url()}`);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ar');
   assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
   const me = await json(page, 'me');
   assert.equal(me.email, email);
@@ -93,6 +94,8 @@ async function run() {
       ['/school/assignments', 'school-assignments', 'الرياضيات'],
       ['/school/enrollments', 'school-enrollments', null],
       ['/school/links', 'school-family-links', 'الخطيب'],
+      ['/school/timetable', 'school-timetable', 'إضافة حصة'],
+      ['/school/alerts', 'school-support-alerts', 'لا توجد تنبيهات.'],
       ['/school/announcements', 'school-announcements', 'موعد لقاء'],
       ['/school/notifications', 'school-notifications', null],
       ['/school/memberships', 'school-memberships', null],
@@ -124,6 +127,7 @@ async function run() {
       ['/teacher/dashboard', 'teacher-dashboard', 'واجب'],
       ['/teacher/classes', 'teacher-classes', 'الرياضيات'],
       ['/teacher/classes/' + id(350), 'teacher-roster', 'ليان الخطيب'],
+      ['/teacher/timetable', 'teacher-timetable', 'لا توجد حصص بعد.'],
       ['/teacher/units', 'teacher-units', 'الكسور'],
       ['/teacher/lessons', 'teacher-lessons', 'جمع الكسور'],
       ['/teacher/resources', 'teacher-resources', 'ورقة عمل'],
@@ -140,6 +144,9 @@ async function run() {
       ['/teacher/notifications', 'teacher-notifications', null],
       ['/teacher/profile', 'teacher-profile', 'سمر الخطيب'],
     ]) await visit(teacher.page, route, label, expected);
+    await visit(teacher.page, '/teacher/skills', 'teacher-skills', 'اختر شعبة للمتابعة.');
+    await teacher.page.getByLabel('الشعبة والمادة').selectOption(id(350));
+    await teacher.page.getByText('لا توجد مهارات لهذه المادة بعد.').first().waitFor();
     const classes = await json(teacher.page, 'teacher/classes');
     assert(classes.items.length >= 3);
     const roster = await json(teacher.page, 'teacher/classes/' + id(350) + '/roster');
