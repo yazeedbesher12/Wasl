@@ -136,8 +136,16 @@ async function main() {
   const mode = process.argv[2];
   const config = readEnvironment(mode);
   if (mode === 'bootstrap') return bootstrap(config);
+  if (mode === 'demo') {
+    const migrationUrl = url('wasl_migrate', config.values.WASL_DEV_MIGRATOR_PASSWORD, config.port);
+    const env = { ...applicationEnvironment(config), DATABASE_URL: migrationUrl,
+      MIGRATION_DATABASE_URL: migrationUrl, WASL_DEV_ADMIN_PASSWORD: config.values.WASL_DEV_ADMIN_PASSWORD };
+    await pnpm(['--filter', '@wasl/api', 'run', 'db:seed:dev'], env);
+    await pnpm(['--filter', '@wasl/api', 'exec', 'ts-node', 'prisma/demo-seed.ts'], env);
+    return;
+  }
   if (mode === 'api') return pnpm(['--filter', '@wasl/api', 'run', 'dev'], applicationEnvironment(config));
-  throw new Error('Expected bootstrap or api mode.');
+  throw new Error('Expected bootstrap, demo, or api mode.');
 }
 
 main().catch(error => {
