@@ -6,6 +6,7 @@ import { designTokens as c, educationMotion, gradients, greetingKey, navigationG
 import type { VectorShape, WelcomeTheme } from "../../../packages/shared/src/demo";
 import { usePresentation as useNative } from "./presentation";
 import { Gradient, enterAt, haptic, screenEnter, useRoleTheme } from "./theme";
+import { FloatingStickers } from "./floaters";
 
 const Motion = createContext(false);
 /** One accessibility/app lifecycle subscription for all native presentation components. */
@@ -55,6 +56,7 @@ export function NativeWelcome({ title, name, intro, theme, children, chips }: { 
   return <Reanimated.View entering={screenEnter(enabled)} style={[artStyles.welcomeShadow, { shadowColor: r.from }]}>
     <Gradient colors={[r.from, r.to]} style={artStyles.welcome}>
       <View pointerEvents="none" accessible={false} style={artStyles.orbit} /><View pointerEvents="none" accessible={false} style={artStyles.glow} />
+      <FloatingStickers enabled={enabled} dense />
       <Text style={[artStyles.eyebrow, align]}>{locale === "ar" ? g[0] : g[1]} {g[2]} · {title}</Text>
       <Text accessibilityRole="header" style={[artStyles.heading, align]}>{name || title}</Text>
       <Text style={[artStyles.intro, align]}>{intro}</Text>

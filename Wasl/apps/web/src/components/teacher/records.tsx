@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatSchoolDate, formatSchoolNumber } from '@wasl/shared';
 import { ActionGroup, ActionLink, Badge, Breadcrumbs, Button, ClampedText, Dialog, EmptyState, Icon, Metric, PageHeader, Pagination, SelectField, Surface, Table, TextField } from '@/components/design-system';
+import { RoleBanner } from '@/components/design-system/banner';
 import type { Row } from '@/lib/connected/catalog';
 import { useApiSession, client } from '@/components/connected/session';
 import { MutationError, RequestState, useSchoolLoad, useSchoolMutation } from '@/components/school/state';
@@ -195,7 +196,7 @@ export function TeacherOverview() {
   const data = load.data;
   const number = (value:number) => formatSchoolNumber(locale,value);
   return <>
-    <TeacherHeader area="dashboard" title={t('overview')} description={t('intro')} />
+    <RoleBanner tone="teacher" title={t('overview')} description={t('intro')} />
     {!data ? <Surface><RequestState error={load.error} retry={load.retry} /></Surface> : <div className="teacher-flow">
       <div className="teacher-metrics">
         <Metric icon="school" label={t('classes')} value={number(data.classes.length)} />

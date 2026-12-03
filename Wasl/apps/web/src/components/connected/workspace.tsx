@@ -2,16 +2,18 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ChildDto, ClassDto, Page, ParentFileContext, ParentLearningDto, Role } from '@wasl/shared';
 import { catalog, academics, roleNav, rowName, word, type Row } from '@/lib/connected/catalog';
 import { all, api, errorText } from '@/lib/connected/http';
 import { client, home, useApiSession } from './session';
 import { ApiRecordForm } from './record-form';
 import { AssessmentPanel, SubmissionPanel } from './workflows';
+import { LearnerSupport, LessonProgress, supportPages } from './support';
 import { Avatar, EducationArt, EducationBackground, NavigationIcon, QuickActions, RoleHero, SubjectStrip } from '../education';
-import { CountUp, NavIndicator, PageTransition, Stagger, StaggerItem } from '../motion';
-import { navigationGroup, roleThemeKey, toneForStatus } from '@wasl/shared/demo';
+import { ArtBadge, FloatingScene, Sparkles, pageArt, pageScene } from '../edu-art';
+import { CountUp, NavIndicator, PageTransition, Stagger, StaggerItem, motion, spring } from '../motion';
+import { navigationGroup, quickActionPalette, roleThemeKey, toneForStatus } from '@wasl/shared/demo';
 import type { WelcomeTheme } from '@wasl/shared/demo';
 
 const heroTheme: Record<string, WelcomeTheme> = {
@@ -31,10 +33,30 @@ const heroIntro: Record<string, [string, string]> = {
 const groupLabel: Record<string, [string, string]> = {
   navWorkspace: ['الرئيسية', 'Workspace'],
   navLearning: ['التعلّم', 'Learning'],
+  navProgress: ['تقدّمي', 'My progress'],
   navManage: ['الإدارة', 'Manage'],
   navAccount: ['الحساب', 'Account'],
 };
 const statusColumns = new Set(['status', 'active']);
+const pageIntro: Record<string, [string, string]> = {
+  classes: ['الصفوف والمواد والمعلّمون.', 'Classes, subjects and teachers.'],
+  lessons: ['الدروس المنشورة في الصفوف.', 'Published lessons from the classes.'],
+  resources: ['ملفات وروابط تساعد على الدراسة.', 'Files and links that help with studying.'],
+  tasks: ['الواجبات والاختبارات ومواعيدها.', 'Assignments, quizzes and their due dates.'],
+  assessments: ['الواجبات والاختبارات ومواعيدها.', 'Assignments, quizzes and their due dates.'],
+  submissions: ['الإجابات التي تم تسليمها.', 'Answers that have been handed in.'],
+  results: ['الدرجات المنشورة.', 'Released grades.'],
+  announcements: ['آخر أخبار المدرسة والصفوف.', 'Latest news from the school and classes.'],
+  notifications: ['التنبيهات الأخيرة.', 'Recent alerts.'],
+  profile: ['معلومات حسابك.', 'Your account details.'],
+  settings: ['معلومات حسابك.', 'Your account details.'],
+  timetable: ['الحصص خلال أيام الأسبوع.', 'Lessons across the school week.'],
+  discussions: ['اسأل وشارك مع صفّك ومعلّمك.', 'Ask and share with your class and teacher.'],
+  skills: ['مستوى الإتقان في كل مهارة، من النتائج المنشورة.', 'Mastery of each skill, from released results.'],
+  path: ['خطوات مقترحة لتقوية المهارات التي تحتاج دعمًا.', 'Suggested steps to strengthen the skills that need support.'],
+  catchup: ['ما فات من دروس ومهام، موزّعًا على أيام الدراسة.', 'Missed lessons and tasks, spread over study days.'],
+  attendance: ['سجلّ الحضور في الحصص.', 'Attendance across classes.'],
+};
 
 export type Run = <T>(work: () => Promise<T>, done?: (value: T) => void) => Promise<T | undefined>;
 const expected: Record<string, Role> = {
@@ -86,6 +108,13 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
   const [dirty, setDirty] = useState(false);
   const lock = useRef(false);
   const operation = useRef(0);
+  const tabTrack = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Keep the active destination visible in the phone tab bar (hidden on wide screens).
+    tabTrack.current
+      ?.querySelector<HTMLElement>('.tab.selected')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [page]);
   const [version, setVersion] = useState(0);
   const [query, setQuery] = useState('');
   const [listPage, setListPage] = useState(1);
@@ -254,6 +283,8 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
       if (page === 'classes')
         return { refs, data: refs.assignments ?? [], total: refs.assignments?.length ?? 0 };
       if (page === 'academics') return { refs, data: [], total: 0 };
+      // Learning-support pages load their own data.
+      if (supportPages.includes(page)) return { refs, data: [], total: 0 };
       if (page === 'submissions' || page === 'gradebook') {
         const assessments = refs.assessments ?? [];
         if (id) {
@@ -488,6 +519,8 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           </Link>
         </div>
       );
+    if (supportPages.includes(page) && (role === 'student' || role === 'parent'))
+      return <LearnerSupport page={page} role={role} child={child} school={school} id={id} href={href} />;
     if (page === 'dashboard')
       return (
         <>
@@ -567,7 +600,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           </Stagger>
           {!children.length && (
             <section className="panel empty">
-              <EducationArt subject="" className="empty-art" />
+              <div className="empty-stage"><FloatingScene scene="empty" /></div>
               <p>
                 {ar
                   ? 'لا يوجد أطفال مرتبطون ومصرّح لهم حاليًا.'
@@ -645,6 +678,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
             ))}
           </dl>
           {typeof record.body === 'string' && <p className="long-content">{record.body}</p>}
+          {key === 'lessons' && role === 'student' && id && <LessonProgress lessonId={id} />}
           {record.type === 'FILE' && typeof record.storageKey === 'string' && (
             <button
               className="button"
@@ -684,10 +718,20 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           : page === 'results'
             ? ['title', 'score', 'totalPoints']
             : (definition?.columns ?? ['title']);
+    const visibleRows = rows.filter(
+      (r) =>
+        !['classes', 'submissions', 'gradebook'].includes(page) ||
+        !query ||
+        Object.values(r)
+          .filter((v) => typeof v === 'string')
+          .join(' ')
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    );
     return (
       <>
         <div className="toolbar panel glass">
-          <label>
+          <label className="search-field">
             {ar ? 'بحث' : 'Search'}
             <input
               type="search"
@@ -733,9 +777,71 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
         </div>
         {!rows.length ? (
           <section className="panel empty">
-            <EducationArt subject="" className="empty-art" />
+            <div className="empty-stage"><FloatingScene scene="empty" /></div>
             <h2>{ar ? 'لا توجد سجلات لعرضها' : 'No records to display'}</h2>
           </section>
+        ) : role === 'student' || page === 'classes' ? (
+          <Stagger className="record-cards">
+            {visibleRows.map((r, i) => {
+              const c = r.classInfo as ClassDto | undefined;
+              const [from, to] = quickActionPalette[i % quickActionPalette.length];
+              const tint = { '--b-from': from, '--b-to': to } as CSSProperties;
+              return (
+                <StaggerItem key={r.id} className="record-card-wrap" hover={false}>
+                  <article className="record-card" style={tint}>
+                    {c ? (
+                      <div className="record-card-art subject">
+                        <EducationArt subject={`${c.subject.nameEn} ${c.subject.nameAr}`} />
+                      </div>
+                    ) : (
+                      <div className="record-card-art"><ArtBadge kind={pageArt(page)} size="lg" style={tint} /></div>
+                    )}
+                    <div className="record-card-body">
+                      {c ? (
+                        <>
+                          <h3>{ar ? c.subject.nameAr || c.subject.nameEn : c.subject.nameEn || c.subject.nameAr}</h3>
+                          <div className="record-card-chips">
+                            <span>{c.section.name}</span>
+                            <span>{c.academicYear.name}</span>
+                          </div>
+                          {c.teacher && (
+                            <p className="record-card-person">
+                              <Avatar name={c.teacher.fullName} seed={c.teacher.id} />
+                              <span>{c.teacher.fullName}</span>
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <h3>{value(r, columns[0])}</h3>
+                          {columns.length > 1 && (
+                            <dl className="record-card-meta">
+                              {columns.slice(1).map((col) => (
+                                <div key={col}>
+                                  <dt>{word(col, ar)}</dt>
+                                  <dd>{value(r, col)}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    {(page !== 'classes' || actions(r)) && (
+                      <div className="actions record-card-actions">
+                        {page !== 'classes' && (
+                          <Link className="button secondary" href={href(page === 'gradebook' ? 'submissions' : key, r.id)}>
+                            {ar ? 'عرض' : 'View'}
+                          </Link>
+                        )}
+                        {actions(r)}
+                      </div>
+                    )}
+                  </article>
+                </StaggerItem>
+              );
+            })}
+          </Stagger>
         ) : (
           <div className="panel table-scroll">
             <table>
@@ -748,21 +854,20 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
                 </tr>
               </thead>
               <tbody>
-                {rows
-                  .filter(
-                    (r) =>
-                      !['classes', 'submissions', 'gradebook'].includes(page) ||
-                      !query ||
-                      Object.values(r)
-                        .filter((v) => typeof v === 'string')
-                        .join(' ')
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                  )
+                {visibleRows
                   .map((r, i) => (
                     <tr key={r.id} className="row-reveal" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
-                      {columns.map((c) => (
-                        <td key={c}>{value(r, c)}</td>
+                      {columns.map((c, ci) => (
+                        <td key={c}>
+                          {ci === 0 ? (
+                            <span className="cell-lead">
+                              <ArtBadge kind={pageArt(page)} size="sm" />
+                              <span>{value(r, c)}</span>
+                            </span>
+                          ) : (
+                            value(r, c)
+                          )}
+                        </td>
                       ))}
                       <td>
                         <div className="actions">
@@ -968,7 +1073,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
         )}
       </aside>
       <main className="admin-main" id="workspace-main">
-        <EducationBackground />
+        <EducationBackground doodles={role === 'student' || role === 'parent'} />
         <header className="topbar">
           <div className="topbar-start">
             <strong>{s.user?.fullName}</strong>
@@ -1001,6 +1106,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
               </label>
             )}
             <select
+              className="context-select"
               aria-label={ar ? 'المدرسة والدور' : 'School and role'}
               disabled={s.busy}
               value={JSON.stringify({
@@ -1042,28 +1148,49 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
               </button>
             </div>
             <button
-              className="button secondary"
+              className="button secondary signout-button"
               disabled={s.busy}
               onClick={() => {
                 if (safeLeave()) void s.logout();
               }}
             >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+              </svg>
               {ar ? 'خروج' : 'Sign out'}
             </button>
           </div>
         </header>
         <div className="workspace-content">
-          <header className="page-heading">
-            <h1>
-              {word(page, ar)}
-              {selectedName ? ' · ' + selectedName : ''}
-            </h1>
-            {id && (
-              <Link className="text-link" href={href(page)}>
-                {ar ? 'رجوع' : 'Back'}
-              </Link>
-            )}
-          </header>
+          {page === 'dashboard' || page === 'children' ? (
+            <header className="page-heading">
+              <h1>
+                {word(page, ar)}
+                {selectedName ? ' · ' + selectedName : ''}
+              </h1>
+            </header>
+          ) : (
+            <header className="page-heading page-banner" data-parallax-host="">
+              <span className="page-banner-icon" aria-hidden="true">
+                <NavigationIcon page={page} />
+              </span>
+              <div className="page-banner-copy">
+                <h1>
+                  {word(page, ar)}
+                  {selectedName ? ' · ' + selectedName : ''}
+                </h1>
+                {pageIntro[page] && <p>{pageIntro[page][ar ? 0 : 1]}</p>}
+                {id && (
+                  <Link className="page-banner-back" href={href(page)}>
+                    <span aria-hidden="true">{ar ? '→' : '←'}</span> {ar ? 'رجوع' : 'Back'}
+                  </Link>
+                )}
+              </div>
+              <div className="page-banner-art">
+                <FloatingScene scene={pageScene(page)} parallax={role === 'student'} interactive={role === 'student'} />
+              </div>
+            </header>
+          )}
           {role === 'parent' && page !== 'children' && children.length > 0 && (
             <label className="panel">
               {ar ? 'الطفل' : 'Child'}
@@ -1107,12 +1234,36 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           )}
           {notice && (
             <p className="banner" role="status">
+              {role === 'student' && <Sparkles key={version} />}
               {notice}
             </p>
           )}
           <PageTransition routeKey={pathname}>{content()}</PageTransition>
         </div>
       </main>
+      {s.user?.activeRole && (
+        <nav className="tabbar" aria-label={ar ? 'التنقل السريع' : 'Quick navigation'}>
+          <div className="tabbar-track" ref={tabTrack}>
+            {roleNav[s.user.activeRole].map((p) => {
+              const selected = page === p || (p === 'academics' && academics.includes(page));
+              return (
+                <Link
+                  key={p}
+                  className={'tab' + (selected ? ' selected' : '')}
+                  href={href(p)}
+                  aria-current={page === p ? 'page' : undefined}
+                >
+                  {selected && (
+                    <motion.span layoutId="tab-indicator" className="tab-indicator" aria-hidden="true" transition={spring} />
+                  )}
+                  <NavigationIcon page={p} />
+                  <span>{word(p, ar)}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
@@ -1122,7 +1273,7 @@ function Profile({ run, busy, dirty }: { run: Run; busy: boolean; dirty: () => v
   const [name, setName] = useState(s.user?.fullName ?? '');
   return (
     <form
-      className="panel form-panel"
+      className="panel form-panel profile-form"
       onSubmit={(e) => {
         e.preventDefault();
         void run(
@@ -1133,6 +1284,19 @@ function Profile({ run, busy, dirty }: { run: Run; busy: boolean; dirty: () => v
         );
       }}
     >
+      {s.user && (
+        <div className="profile-card" data-parallax-host="">
+          <Avatar name={s.user.fullName} seed={s.user.id} />
+          <div className="profile-card-copy">
+            <strong>{s.user.fullName}</strong>
+            <small dir="ltr">{s.user.email}</small>
+            <span className="hero-chip">{word(s.user.activeRole ?? '', ar)}</span>
+          </div>
+          <div className="profile-card-art">
+            <FloatingScene scene="people" />
+          </div>
+        </div>
+      )}
       <label>
         {ar ? 'الاسم الكامل' : 'Full name'}
         <input

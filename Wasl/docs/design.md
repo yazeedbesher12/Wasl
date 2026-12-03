@@ -215,6 +215,18 @@ Open questions for you:
 
 Answers so far: the interface is bilingual, Arabic and English with right-to-left layout; the deadline is open for now; the design is documented in UML (use case, class, sequence, activity, state and deployment diagrams) in UML design.
 
+## Current Release 2 implementation
+
+Release 1 is complete: timetable, discussions, push devices and CSV import are implemented. Release 2's learning support is implemented across the API, PostgreSQL row-level security, web and mobile:
+- attendance and lesson progress
+- skills, question tags and skill evidence
+- skill maps and rule-based learning paths
+- catch-up plans
+- early support alerts and interventions
+- deadline-load warnings
+
+See [learning support](learning-support.md) for the rules, the endpoints and the database boundary. Release 3 (offline sync, the AI service and portfolios) is next.
+
 ## Current files and communication implementation
 
 Private FileObject metadata and local/S3-compatible object storage now support

@@ -6,13 +6,15 @@ import { designTokens as c } from "../../../packages/shared/src/demo";
 import { NativeNavIcon, useEducationMotion } from "./education";
 import { Gradient, haptic, screenEnter, useRoleTheme } from "./theme";
 import { usePresentation } from "./presentation";
+import { FloatingStickers } from "./floaters";
 
 /** Role-gradient header that extends under the status bar. */
 export function ShellHeader({ children }: { children: ReactNode }) {
-  const r = useRoleTheme(); const insets = useSafeAreaInsets();
+  const r = useRoleTheme(); const insets = useSafeAreaInsets(); const enabled = useEducationMotion();
   return <Gradient colors={[r.from, r.to]} style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 20, gap: 12, borderBottomStartRadius: 26, borderBottomEndRadius: 26, overflow: "hidden", shadowColor: r.from, shadowOpacity: .3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8, zIndex: 2 }}>
     <View pointerEvents="none" style={{ position: "absolute", width: 220, height: 220, borderRadius: 110, backgroundColor: "rgba(255,255,255,0.12)", end: -70, top: -110 }} />
     <View pointerEvents="none" style={{ position: "absolute", width: 120, height: 120, borderRadius: 60, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.22)", start: -40, bottom: -50 }} />
+    <FloatingStickers enabled={enabled} />
     {children}
   </Gradient>;
 }

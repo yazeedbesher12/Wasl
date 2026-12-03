@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useApiSession, home } from '@/components/connected/session';
-import { EducationArt } from '@/components/education';
+import { ConnectionThread, FloatingScene } from '@/components/edu-art';
 import { Reveal } from '@/components/motion';
 import Link from 'next/link';
 export default function Login() {
@@ -15,6 +15,7 @@ export default function Login() {
         <span className="login-blob a" />
         <span className="login-blob b" />
         <span className="login-blob c" />
+        <FloatingScene scene="backdrop" className="login-doodles" />
       </div>
       <div className="entry-composition">
         <Reveal className="entry-introduction">
@@ -28,7 +29,10 @@ export default function Login() {
               ? 'مساحة واحدة للمدرسة والمعلّم والطالب وولي الأمر.'
               : 'One space for schools, teachers, students and parents.'}
           </p>
-          <EducationArt theme="entry" className="welcome-art" />
+          <div className="login-stage" aria-hidden="true">
+            <FloatingScene scene="login" />
+            <ConnectionThread />
+          </div>
         </Reveal>
         <Reveal className="entry-selection" delay={0.12}>
           <div className="language-switch">

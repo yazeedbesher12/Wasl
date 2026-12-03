@@ -1,5 +1,6 @@
 import { requireAnswerFile } from '../files/file-access';
 import { notify, studentAndParentRecipients } from './communication.policy';
+import { recordEvidence } from './skills.service';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AssessmentAuthorDetailDto, AssessmentDetailDto, AssessmentDto, Page, ReleasedResultDto, Role, SubmissionDto } from '@wasl/shared';
@@ -191,6 +192,8 @@ export class AssessmentService {
         status = 'ARCHIVED';
       }
       const updated = await r.assessments.update({ ...a, status, resultsReleasedAt });
+      // Released marks become frozen skill evidence in the same transaction.
+      if (action === 'release') await recordEvidence(r, updated, submissions);
       if (action === 'release') for (const submission of submissions.filter(s => s.status === 'GRADED')) {
         await notify(r, a.schoolId, 'RESULTS_RELEASED', await studentAndParentRecipients(r, a.sectionSubjectId, submission.studentId), { entityId: a.id, sectionSubjectId: a.sectionSubjectId });
       }

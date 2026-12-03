@@ -13,6 +13,7 @@ import { fetchDetails, refKeys, refsFor } from './data';
 import { asClass, definition, destination, editorTitle, referenceLabel, related, timestamp, wallTime, type Area, type Refs } from './model';
 import { TeacherHeader, TeacherValue } from './records';
 import { useTeacherCopy } from './shell';
+import { DeadlineLoad } from '@/components/support/staff';
 
 const maxFileBytes = 10 * 1024 * 1024;
 const headers = '.pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx,.pptx';
@@ -223,6 +224,7 @@ function EditorForm({ area,record,refs,ownerId,back,query }: { area:Area; record
             placeholder={key === 'url' ? 'https://…' : field.type ? undefined : field[locale]} maxLength={limit(area,key)}
             step={key === 'points' ? 'any' : undefined} hint={field.type === 'datetime-local' ? t('scheduledHelp') : undefined} />;
         })}
+        {area === 'assessments' && <DeadlineLoad classId={String(values.sectionSubjectId || record?.sectionSubjectId || '')} due={values.dueAt ?? ''} />}
         {isFile && <TextField label={t('file')} name="file" type="file" accept={headers} required={!retained} error={errors.file} hint={t('fileInvalid')}
           onChange={event => { setFile(event.currentTarget.files?.[0]); setDirty(true); }} />}
         {area === 'questions' && !!questionOptions.length && <div className="teacher-flow">

@@ -136,8 +136,16 @@ export const navPaths: Record<string, string> = {
   results: "M4 21h16M7 17v-5M12 17V4M17 17V8",
   tasks: "M6 4h12v17H6zM9 2h6v4H9zM9 10h6M9 14h6M9 18h3",
   children: "M3 21v-3q0-5 6-5t6 5v3M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8M17 12q4 0 4 5v4M17 4a3 3 0 0 1 0 6",
+  timetable: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 18h3",
+  discussions: "M4 5h12v9H9l-5 4zM16 9h4v9l-3-2h-6v-2",
+  skills: "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z",
+  path: "M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 16V9a3 3 0 0 1 3-3h3M19 8v7a3 3 0 0 1-3 3h-3M11 3l3 3-3 3M13 15l-3 3 3 3",
+  catchup: "M12 7v5l3 2M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4",
+  attendance: "M4 4h16v17H4zM8 2v4M16 2v4M4 9h16M8 14l2.5 2.5L16 12",
 };
+/** Progress pages share their own navigation group. */
+const progressPages = ["skills", "path", "catchup", "attendance"];
 export function navigationPath(page: string): string { return navPaths[page] ?? (/lesson|unit|subject|resource|bank|question/.test(page) ? navPaths.classes : /user|enroll|link|profile/.test(page) ? navPaths.memberships : /grade|submission/.test(page) ? navPaths.results : /setting|preference|transfer/.test(page) ? navPaths.settings : navPaths.tasks); }
 export function navigationGroup(page: string): string {
-  return page === "dashboard" || page === "children" ? "navWorkspace" : ["notifications", "announcements", "activity", "settings", "profile", "transfer"].includes(page) ? "navAccount" : ["users", "memberships", "academics", "links"].includes(page) ? "navManage" : "navLearning";
+  return page === "dashboard" || page === "children" || page === "timetable" ? "navWorkspace" : progressPages.includes(page) ? "navProgress" : ["notifications", "announcements", "activity", "settings", "profile", "transfer"].includes(page) ? "navAccount" : ["users", "memberships", "academics", "links"].includes(page) ? "navManage" : "navLearning";
 }

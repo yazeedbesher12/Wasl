@@ -458,8 +458,9 @@ async function main() {
   await teacher.page.getByText('Results released', { exact: true }).waitFor();
   await activate(student);
   await student.page.goto(base + '/student/results');
+  // Students see records as cards; other roles as table rows.
   await student.page
-    .locator('tr')
+    .locator('tr, article.record-card')
     .filter({ hasText: 'Connected integration assessment' })
     .waitFor();
   await activate(parent);

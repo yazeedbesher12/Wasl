@@ -3,7 +3,7 @@ import { ASSESSMENT_STATUSES, ASSESSMENT_TYPES, PUBLISH_STATUSES, QUESTION_TYPES
 import { catalog, type Row } from '@/lib/connected/catalog';
 import { translate } from '@/components/school/model';
 
-export const teacherAreas = ['dashboard','classes','units','lessons','resources','banks','questions','assessments','submissions','gradebook','announcements','notifications','profile'] as const;
+export const teacherAreas = ['dashboard','classes','timetable','units','lessons','resources','banks','questions','assessments','submissions','gradebook','attendance','skills','paths','catchup','alerts','discussions','announcements','notifications','profile'] as const;
 export type Area = typeof teacherAreas[number];
 export const pageSize = 15;
 export const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

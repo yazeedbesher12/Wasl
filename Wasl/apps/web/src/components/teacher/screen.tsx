@@ -10,6 +10,7 @@ import { TeacherEditor } from './editor';
 import { definition,path,returnPath,teacherAreas,uuid,type Area } from './model';
 import { TeacherDirectory,TeacherHeader,TeacherNotification,TeacherOverview } from './records';
 import { useTeacherCopy } from './shell';
+import { StaffSupport, staffSupportAreas, type StaffSupportArea } from '@/components/support/staff';
 
 export function TeacherScreen({segments}:{segments:string[]}) {
   const {t} = useTeacherCopy();
@@ -23,6 +24,7 @@ export function TeacherScreen({segments}:{segments:string[]}) {
   </Surface></>;
   if (!teacherAreas.includes(area) || extra) return missing();
   if (area === 'dashboard') return id ? missing() : <TeacherOverview />;
+  if (staffSupportAreas.includes(area as StaffSupportArea)) return mode ? missing() : <StaffSupport area={area as StaffSupportArea} id={id} />;
   if (area === 'profile') return id ? missing() : <Account
     frameClass="teacher-flow teacher-editor" formClass="teacher-form"
     header={actions => <TeacherHeader area="profile" description={t('profileHelp')} actions={actions} />} />;

@@ -3,6 +3,7 @@ import type { LoginResponse, MeDto, TokenPair } from './index';
 import { ACADEMIC_PATHS } from './foundation';
 import type { AcademicCreate, AcademicDtoMap, AcademicKind, AcademicOverviewDto, AcademicUpdate, ChildDto, ClassDto, LessonCreate, LessonDto, LessonUpdate, LinkStatus, ListQuery, MembershipCreate, Page, ParentLinkCreate, ParentLinkDto, ProfileUpdate, PublishStatus, QuestionAuthorDto, QuestionBankCreate, QuestionBankDto, QuestionBankUpdate, QuestionCreate, QuestionSafeDto, QuestionType, QuestionUpdate, ResourceCreate, ResourceDto, ResourceType, ResourceUpdate, RosterEntryDto, SchoolAdministratorCreate, SchoolCreate, SchoolDto, SchoolMembershipDto, SchoolSummaryDto, SchoolUpdate, StorageHealthDto, UnitCreate, UnitDto, UnitUpdate, UserCreate, UserDto } from './foundation';
 import type { Role } from './index';
+import type * as S from './support';
 import type { AssessmentAuthorDetailDto, AssessmentCreate, AssessmentDetailDto, AssessmentDto, AssessmentQuery, AssessmentQuestionsUpdate, AssessmentUpdate, GradeSubmissionInput, ReleasedResultDto, SaveAnswersInput, SubmissionDto, SubmissionQuery } from './assessment';
 
 /** Minimal typed API client shared by the web and mobile apps. */
@@ -149,4 +150,60 @@ export class WaslClient {
   setParentLinkStatus(id: string, status: LinkStatus) { return this.request<ParentLinkDto>('/parent-links/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ status }) }); }
   children(query?: Pick<ListQuery, 'page' | 'limit' | 'search' | 'sort' | 'order'>) { return this.request<Page<ChildDto>>('/parent/children' + this.query(query)); }
   childOverview(studentId: string, schoolId?: string) { return this.request<AcademicOverviewDto>('/parent/children/' + encodeURIComponent(studentId) + '/overview' + this.query({ schoolId })); }
+
+  // ---------- Timetable ----------
+  timetable(query?: { sectionSubjectId?: string }) { return this.request<S.TimetableEntryDto[]>('/timetable' + this.query(query)); }
+  createTimetableSlot(input: S.TimetableSlotCreate) { return this.request<S.TimetableSlotDto>('/timetable', { method: 'POST', body: JSON.stringify(input) }); }
+  updateTimetableSlot(id: string, input: S.TimetableSlotUpdate) { return this.request<S.TimetableSlotDto>('/timetable/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(input) }); }
+  deleteTimetableSlot(id: string) { return this.request<void>('/timetable/' + encodeURIComponent(id), { method: 'DELETE' }); }
+  childTimetable(studentId: string, schoolId?: string) { return this.request<S.TimetableEntryDto[]>(this.child(studentId, 'timetable', schoolId)); }
+  // ---------- Discussions ----------
+  discussions(query?: S.DiscussionQuery) { return this.request<Page<S.DiscussionDto>>('/discussions' + this.query(query)); }
+  discussion(id: string) { return this.request<S.DiscussionDetailDto>('/discussions/' + encodeURIComponent(id)); }
+  createDiscussion(input: S.DiscussionCreate) { return this.request<S.DiscussionDto>('/discussions', { method: 'POST', body: JSON.stringify(input) }); }
+  replyToDiscussion(id: string, body: string) { return this.request<S.DiscussionPostDto>('/discussions/' + encodeURIComponent(id) + '/posts', { method: 'POST', body: JSON.stringify({ body }) }); }
+  lockDiscussion(id: string, locked: boolean) { return this.request<S.DiscussionDto>('/discussions/' + encodeURIComponent(id) + '/lock', { method: 'POST', body: JSON.stringify({ locked }) }); }
+  // ---------- Devices and import ----------
+  registerDevice(input: S.DeviceRegister) { return this.request<S.DeviceDto>('/devices', { method: 'POST', body: JSON.stringify(input) }); }
+  unregisterDevice(token: string) { return this.request<{ count: number }>('/devices/unregister', { method: 'POST', body: JSON.stringify({ token }) }); }
+  importUsers(input: S.UserImportInput) { return this.request<S.UserImportResult>('/users/import', { method: 'POST', body: JSON.stringify(input) }); }
+  // ---------- Attendance and progress ----------
+  attendanceSheet(sectionSubjectId: string, date: string) { return this.request<S.AttendanceSheetDto>('/attendance' + this.query({ sectionSubjectId, date })); }
+  saveAttendance(input: S.AttendanceSave) { return this.request<S.AttendanceSheetDto>('/attendance', { method: 'PUT', body: JSON.stringify(input) }); }
+  myAttendance() { return this.request<S.AttendanceSummaryDto>('/me/attendance'); }
+  childAttendance(studentId: string, schoolId?: string) { return this.request<S.AttendanceSummaryDto>(this.child(studentId, 'attendance', schoolId)); }
+  saveLessonProgress(lessonId: string, progress: number) { return this.request<S.LessonProgressDto>('/lessons/' + encodeURIComponent(lessonId) + '/progress', { method: 'PUT', body: JSON.stringify({ progress }) }); }
+  myProgress() { return this.request<S.LessonProgressDto[]>('/me/progress'); }
+  classProgress(assignmentId: string) { return this.request<S.ClassProgressDto>('/teacher/classes/' + encodeURIComponent(assignmentId) + '/progress'); }
+  // ---------- Skills and paths ----------
+  skills(query?: { subjectId?: string }) { return this.request<S.SkillDto[]>('/skills' + this.query(query)); }
+  createSkill(input: S.SkillCreate) { return this.request<S.SkillDto>('/skills', { method: 'POST', body: JSON.stringify(input) }); }
+  updateSkill(id: string, input: S.SkillUpdate) { return this.request<S.SkillDto>('/skills/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(input) }); }
+  questionSkills(questionId: string) { return this.request<S.QuestionSkillsDto>('/questions/' + encodeURIComponent(questionId) + '/skills'); }
+  setQuestionSkills(questionId: string, skillIds: string[]) { return this.request<S.QuestionSkillsDto>('/questions/' + encodeURIComponent(questionId) + '/skills', { method: 'PUT', body: JSON.stringify({ skillIds }) }); }
+  mySkillMap() { return this.request<S.SkillMapDto>('/me/skills'); }
+  childSkillMap(studentId: string, schoolId?: string) { return this.request<S.SkillMapDto>(this.child(studentId, 'skills', schoolId)); }
+  classSkillMap(assignmentId: string) { return this.request<S.ClassSkillMapDto>('/teacher/classes/' + encodeURIComponent(assignmentId) + '/skills'); }
+  pathRules(query?: { sectionSubjectId?: string }) { return this.request<S.PathRuleDto[]>('/path-rules' + this.query(query)); }
+  createPathRule(input: S.PathRuleCreate) { return this.request<S.PathRuleDto>('/path-rules', { method: 'POST', body: JSON.stringify(input) }); }
+  updatePathRule(id: string, input: S.PathRuleUpdate) { return this.request<S.PathRuleDto>('/path-rules/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(input) }); }
+  myLearningPath() { return this.request<S.LearningPathDto>('/me/learning-path'); }
+  childLearningPath(studentId: string, schoolId?: string) { return this.request<S.LearningPathDto>(this.child(studentId, 'learning-path', schoolId)); }
+  // ---------- Catch-up plans ----------
+  catchUpPlans(query?: S.CatchUpQuery) { return this.request<S.CatchUpPlanDto[]>('/catch-up-plans' + this.query(query)); }
+  previewCatchUpPlan(input: S.CatchUpPlanCreate) { return this.request<S.CatchUpPreviewDto>('/catch-up-plans/preview', { method: 'POST', body: JSON.stringify(input) }); }
+  createCatchUpPlan(input: S.CatchUpPlanCreate) { return this.request<S.CatchUpPlanDto>('/catch-up-plans', { method: 'POST', body: JSON.stringify(input) }); }
+  setCatchUpPlanStatus(id: string, status: S.CatchUpStatus) { return this.request<S.CatchUpPlanDto>('/catch-up-plans/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ status }) }); }
+  markCatchUpItem(planId: string, itemId: string, done: boolean) { return this.request<S.CatchUpPlanDto>('/catch-up-plans/' + encodeURIComponent(planId) + '/items/' + encodeURIComponent(itemId), { method: 'PATCH', body: JSON.stringify({ done }) }); }
+  myCatchUpPlans() { return this.request<S.CatchUpPlanDto[]>('/me/catch-up-plans'); }
+  childCatchUpPlans(studentId: string, schoolId?: string) { return this.request<S.CatchUpPlanDto[]>(this.child(studentId, 'catch-up-plans', schoolId)); }
+  // ---------- Support alerts ----------
+  supportAlerts(query?: S.SupportAlertQuery) { return this.request<S.SupportAlertDto[]>('/support-alerts' + this.query(query)); }
+  scanSupportAlerts(sectionSubjectId?: string) { return this.request<S.AlertScanResult>('/support-alerts/scan', { method: 'POST', body: JSON.stringify({ sectionSubjectId }) }); }
+  setSupportAlertStatus(id: string, status: S.AlertStatus) { return this.request<S.SupportAlertDto>('/support-alerts/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ status }) }); }
+  interventions(query?: S.InterventionQuery) { return this.request<S.InterventionDto[]>('/interventions' + this.query(query)); }
+  createIntervention(input: S.InterventionCreate) { return this.request<S.InterventionDto>('/interventions', { method: 'POST', body: JSON.stringify(input) }); }
+  updateIntervention(id: string, input: S.InterventionUpdate) { return this.request<S.InterventionDto>('/interventions/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(input) }); }
+  scheduleCheck(sectionSubjectId: string, date: string) { return this.request<S.ScheduleCheckDto>('/schedule-check' + this.query({ sectionSubjectId, date })); }
+  private child(studentId: string, area: string, schoolId?: string) { return '/parent/children/' + encodeURIComponent(studentId) + '/' + area + this.query({ schoolId }); }
 }

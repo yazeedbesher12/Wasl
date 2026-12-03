@@ -2,6 +2,7 @@ import { prismaFiles, prismaCommunication } from './communication.prisma.reposit
 import { ConflictException, ForbiddenException, NotFoundException, ServiceUnavailableException, type OnModuleDestroy } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { prismaAssessments } from './assessment.prisma.repository';
+import { prismaSupport } from './support.prisma.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AcademicKind, AcademicMap, Membership, PersonProfile, SafeQuestionWithOptions } from './entities';
 import type { FoundationStorage, Repositories, StorageScope } from './repositories';
@@ -98,6 +99,7 @@ export class PrismaStorage implements FoundationStorage, OnModuleDestroy {
       files: prismaFiles(tx, schoolId),
       communication: prismaCommunication(tx, schoolId, scope.userId),
       assessments: prismaAssessments(tx, schoolId, scope.kind === 'assessment-staff', scope.assessment?.operation === 'results'),
+      support: prismaSupport(tx, schoolId),
       identity: {
         directoryPersonById: id => tx.user.findUnique({ where: { id }, select: { id: true, fullName: true, active: true } }),
         personById: async id => {

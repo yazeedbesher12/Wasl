@@ -212,6 +212,27 @@ export function AssessmentPanel({
                 : 'Questions are unavailable before the opening time.'}
             </p>
           )}
+          {role === 'STUDENT' && open && a.questions.length > 0 && (() => {
+            const done = a.questions.filter((q) => Boolean(responses[q.id])).length;
+            const label = ar
+              ? `أجبت عن ${done} من ${a.questions.length}`
+              : `Answered ${done} of ${a.questions.length}`;
+            return (
+              <div className={'answer-progress' + (done === a.questions.length ? ' complete' : '')}>
+                <span aria-hidden="true">{label}</span>
+                <div
+                  className="answer-progress-track"
+                  role="progressbar"
+                  aria-label={label}
+                  aria-valuemin={0}
+                  aria-valuemax={a.questions.length}
+                  aria-valuenow={done}
+                >
+                  <i style={{ inlineSize: `${(done / a.questions.length) * 100}%` }} />
+                </div>
+              </div>
+            );
+          })()}
           {a.questions.map((q, index) => (
             <article className="result-question" key={q.id}>
               <h3>

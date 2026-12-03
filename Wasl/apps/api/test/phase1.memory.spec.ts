@@ -119,6 +119,21 @@ describe('Backend Phase 1 with isolated memory storage', () => {
       expect(replay.status).toBe(401);
     });
 
+    it('revokes the whole session family when a rotated refresh token is replayed', async () => {
+      const server = app.getHttpServer();
+      const session = await login(app, 'admin1@wasl.test');
+      const rotated = await request(server).post('/api/v1/auth/refresh').send({ refreshToken: session.refreshToken });
+      expect(rotated.status).toBe(200);
+      // An attacker replays the copied (already rotated) token…
+      expect((await request(server).post('/api/v1/auth/refresh').send({ refreshToken: session.refreshToken })).status).toBe(401);
+      // …so every token of that family stops working, including the newest pair.
+      expect((await request(server).post('/api/v1/auth/refresh').send({ refreshToken: rotated.body.refreshToken })).status).toBe(401);
+      expect((await request(server).get('/api/v1/me').set('Authorization', bearer(rotated.body.accessToken))).status).toBe(401);
+      // A separate login is unaffected.
+      const other = await login(app, 'admin1@wasl.test');
+      expect((await request(server).get('/api/v1/me').set('Authorization', bearer(other.accessToken))).status).toBe(200);
+    });
+
     it('rejects malformed and unknown refresh tokens without exposing session details', async () => {
       const malformed = await request(app.getHttpServer()).post('/api/v1/auth/refresh').send({ refreshToken: '' });
       const unknown = await request(app.getHttpServer()).post('/api/v1/auth/refresh').send({ refreshToken: 'fictional-unknown-refresh-token' });

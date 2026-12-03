@@ -4,6 +4,7 @@ import type { AcademicKind, AcademicMap, Membership, Person, PersonProfile } fro
 import type { FoundationStorage, Repositories, StorageScope } from './repositories';
 import type { MemoryState } from './memory.seed';
 import { memoryAssessments } from './assessment.memory.repository';
+import { memorySupport } from './support.memory.repository';
 
 const missing = () => new NotFoundException('Record not found');
 const profile = ({ id, email, fullName, preferredLanguage, active, createdAt }: Person): PersonProfile => ({ id, email, fullName, preferredLanguage, active, createdAt });
@@ -45,6 +46,7 @@ export class MemoryStorage implements FoundationStorage {
       files: memoryFiles(s, scope.schoolId),
       communication: memoryCommunication(s, scope.schoolId, scope.userId),
       assessments: memoryAssessments(s, scope.schoolId),
+      support: memorySupport(s, scope.schoolId),
       identity: {
         directoryPersonById: async id => { const user = person(id); return user ? { id: user.id, fullName: user.fullName, active: user.active } : null; },
         personById: async id => { const user = person(id); return user ? profile(user) : null; },

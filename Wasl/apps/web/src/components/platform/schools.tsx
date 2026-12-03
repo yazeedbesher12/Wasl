@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import type { SchoolSummaryDto } from '@wasl/shared';
 import { ActionGroup, ActionLink, Badge, Button, ClampedText, Dialog, EmptyState, Icon, Metric, PageHeader, Pagination, SelectField, Surface, Table, TextField } from '@/components/design-system';
+import { RoleBanner } from '@/components/design-system/banner';
 import { client } from '@/components/connected/session';
 import { directoryPath, displaySchoolName, schoolPath, schoolResultCount } from '@/lib/platform/copy';
 import { MutationError, RequestState, useLoad, useMutation, usePlatformLanguage } from './state';
@@ -89,7 +90,7 @@ export function Dashboard() {
   const suspended = (data?.items.length ?? 0) - active;
   const count = (field: 'studentCount' | 'teacherCount') => data?.items.reduce((sum, school) => sum + school[field], 0) ?? 0;
   return <>
-    <PageHeader title={t('overview')} description={t('overviewDescription')} actions={<ActionLink href={directoryPath + '/new'} variant="primary"><Icon name="plus" />{t('add')}</ActionLink>} />
+    <RoleBanner tone="platform" title={t('overview')} description={t('overviewDescription')} actions={<ActionLink href={directoryPath + '/new'} variant="primary"><Icon name="plus" />{t('add')}</ActionLink>} />
     {!data ? <Surface><RequestState error={error} retry={retry} /></Surface> : <>
       <div className="platform-metrics">
         <Metric icon="school" label={t('total')} value={number(data.total)} />

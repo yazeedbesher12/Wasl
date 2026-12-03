@@ -4,15 +4,18 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import type { StyleProp, ViewStyle } from "react-native";
 import { FadeIn, FadeInDown, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { educationMotion, roleTheme, roleThemes } from "../../../packages/shared/src/demo";
-import type { RoleTheme } from "../../../packages/shared/src/demo";
+import { educationMotion, roleTheme, roleThemeKey, roleThemes } from "../../../packages/shared/src/demo";
+import type { RoleTheme, RoleThemeKey } from "../../../packages/shared/src/demo";
 
 /** Presentation-only role colour context; shells provide the active role. */
 const ThemeContext = createContext<RoleTheme>(roleThemes.platform);
+const RoleKeyContext = createContext<RoleThemeKey>("platform");
 export function RoleThemeProvider({ role, children }: { role: string | null | undefined; children: ReactNode }) {
-  return <ThemeContext.Provider value={roleTheme(role)}>{children}</ThemeContext.Provider>;
+  return <RoleKeyContext.Provider value={roleThemeKey(role)}><ThemeContext.Provider value={roleTheme(role)}>{children}</ThemeContext.Provider></RoleKeyContext.Provider>;
 }
 export function useRoleTheme() { return useContext(ThemeContext); }
+/** Which personality to draw: students playful, parents calm, administrators firm. */
+export function useRoleKey() { return useContext(RoleKeyContext); }
 export const rgba = (rgb: string, alpha: number) => `rgba(${rgb},${alpha})`;
 /** Light selection haptic; silently unavailable on web/unsupported devices. */
 export function haptic() { void Haptics.selectionAsync().catch(() => { /* Haptics are optional. */ }); }

@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { LayoutGroup, motion } from 'motion/react';
+import { ArtBadge, FloatingScene, pageArt, pageScene } from '@/components/edu-art';
 import { Suspense, useEffect, useId, useRef } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref, RefObject, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
@@ -20,6 +22,14 @@ const paths = {
   edit: 'm14 6 4 4 M4 20l4-.8L20 7l-3-3L5 16z',
   alert: 'M12 8v5 M12 17h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
   cap: 'm2 10 10-5 10 5-10 5z M6 12v5c3 3 9 3 12 0v-5 M22 10v7',
+  calendar: 'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4 M7 14h3 M14 14h3 M7 18h3',
+  chat: 'M4 5h12v9H9l-5 4z M16 9h4v9l-3-2h-6v-2',
+  star: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
+  route: 'M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M19 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M5 16V9a3 3 0 0 1 3-3h3 M19 8v7a3 3 0 0 1-3 3h-3',
+  clock: 'M12 7v5l3 2 M4 12a8 8 0 1 0 2.3-5.7 M4 4v4h4',
+  flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
+  upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+  attendance: 'M4 4h16v17H4z M8 2v4 M16 2v4 M4 9h16 M8 14l2.5 2.5L16 12',
 };
 
 export type IconName = keyof typeof paths;
@@ -46,7 +56,15 @@ export function ClampedText({ text, lines = 2 }: { text: string; lines?: 1 | 2 }
 }
 
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
-  return <header className="ds-page-header"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{actions && <div className="ds-actions">{actions}</div>}</header>;
+  // The route decides the artwork: /teacher/* gets a drifting scene, administrators a still icon.
+  const [, area = '', section = 'dashboard'] = usePathname().split('/');
+  const subject = area === 'admin' ? section || 'schools' : section;
+  return <header className="ds-page-header" data-parallax-host="">
+    <ArtBadge kind={pageArt(subject)} size="md" />
+    <div className="ds-page-copy"><h1>{title}</h1>{description && <p>{description}</p>}</div>
+    {area === 'teacher' && <div className="ds-page-scene"><FloatingScene scene={pageScene(subject)} parallax /></div>}
+    {actions && <div className="ds-actions">{actions}</div>}
+  </header>;
 }
 export function Breadcrumbs({ label, items }: { label: string; items: { title: ReactNode; href?: string }[] }) {
   return <nav aria-label={label} className="ds-breadcrumb"><ol>{items.map(({ title, href }, index) =>
@@ -141,14 +159,20 @@ type NavigationGroup = { label: string; items: NavigationItem[]; expandable?: bo
 export function SideNavigation({ label, items, groups, onNavigate }: {
   label: string; items?: NavigationItem[]; groups?: NavigationGroup[]; onNavigate?: () => void;
 }) {
+  // Each navigation instance (sidebar, mobile drawer) gets its own layout group so the
+  // active pill glides only within the list the person is looking at.
+  const layout = useId();
   const links = (items: NavigationItem[]) => items.map(item => <Link href={item.href} key={item.href} onClick={onNavigate}
-    aria-current={item.active ? 'page' : undefined}><Icon name={item.icon} />{item.label}</Link>);
-  return <nav className="ds-nav" aria-label={label}>
+    aria-current={item.active ? 'page' : undefined}>
+    {item.active && <motion.span layoutId="ds-nav-pill" className="ds-nav-pill" aria-hidden="true"
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+    <Icon name={item.icon} />{item.label}</Link>);
+  return <LayoutGroup id={layout}><nav className="ds-nav" aria-label={label}>
     {items && links(items)}
     {groups?.map(group => group.expandable ? <details key={group.label} open={group.items.some(item => item.active) || undefined}>
       <summary>{group.label}</summary><div className="ds-nav">{links(group.items)}</div>
     </details> : <div key={group.label}>{links(group.items)}</div>)}
-  </nav>;
+  </nav></LayoutGroup>;
 }
 
 function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | null>; pageParam?: string }) {
@@ -168,6 +192,11 @@ function WorkspaceScroll({ main, pageParam }: { main: RefObject<HTMLElement | nu
     previous.current = { pathname, page };
     const isHistoryNavigation = historyLocation.current === window.location.pathname + window.location.search;
     historyLocation.current = null;
+    // A short arrival for the new view. Animates the existing element (no remount), so
+    // notices and form state owned by the shell survive the transition.
+    if (from && (from.pathname !== pathname || from.page !== page) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      main.current?.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 360, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     if (!from || isHistoryNavigation || window.location.hash || (from.pathname === pathname && from.page === page)) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     main.current?.focus({ preventScroll: true });

@@ -3,6 +3,7 @@ import type { NotificationPayload, NotificationType } from '@wasl/shared';
 import type { AuthUser } from '../auth/auth.types';
 import type { Announcement } from './entities';
 import type { Repositories } from './repositories';
+import { queuePush } from './push';
 
 export async function activeStudents(r: Repositories, assignmentId: string): Promise<string[]> {
   const assignment = await r.academics.get('sectionSubjects', assignmentId);
@@ -39,9 +40,11 @@ export async function studentAndParentRecipients(r: Repositories, assignmentId: 
 /** Deterministic IDs make event delivery unique per entity, recipient and child. */
 export async function notify(r: Repositories, schoolId: string, type: NotificationType, recipients: { userId: string; studentId?: string }[], payload: Omit<NotificationPayload, 'studentId'>) {
   const now = new Date();
-  await r.communication.notify(recipients.map(recipient => {
+  const rows = recipients.map(recipient => {
     const hash = createHash('sha256').update(JSON.stringify([schoolId, type, payload.entityId, recipient.userId, recipient.studentId ?? ''])).digest('hex');
     const id = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
     return { id, schoolId, userId: recipient.userId, type, payload: { ...payload, ...(recipient.studentId ? { studentId: recipient.studentId } : {}) }, readAt: null, createdAt: now };
-  }));
+  });
+  await r.communication.notify(rows);
+  await queuePush(r, rows);
 }
