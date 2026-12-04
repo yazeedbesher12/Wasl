@@ -5,6 +5,7 @@ const { readFileSync, readdirSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { PrismaClient } = require('@prisma/client');
+const { hashSync } = require('bcryptjs');
 
 const root = resolve(__dirname, '..');
 const api = join(root, 'apps', 'api');
@@ -120,12 +121,14 @@ async function main() {
     assert.deepEqual(verifyLedger(), initial);
     console.log(`Verified ${initial.length} migration checksums and repeat deployment`);
 
+    const platformPassword = secret(24);
+    const platformHash = hashSync(platformPassword, 12);
     sql(`INSERT INTO wasl_subject_scope.signing_key (singleton, secret) VALUES (true, decode('${proofKey}', 'hex'));
       INSERT INTO public.users (id,email,full_name,password_hash)
-        VALUES (gen_random_uuid(),'platform-admin@wasl.test','Fictional CI administrator','unused');
+        VALUES (gen_random_uuid(),'platform-admin@wasl.test','Fictional CI administrator','${platformHash}');
       INSERT INTO public.memberships (id,user_id,role)
         SELECT gen_random_uuid(),id,'PLATFORM_ADMIN' FROM public.users WHERE email='platform-admin@wasl.test';`);
-    const testEnv = { ...runtime, NODE_ENV: 'test', WASL_LAB_ID: marker, WASL_SUBJECT_PROOF_KEY: proofKey,
+    const testEnv = { ...runtime, NODE_ENV: 'test', WASL_LAB_ID: marker, WASL_LAB_PLATFORM_PASSWORD: platformPassword, WASL_SUBJECT_PROOF_KEY: proofKey,
       JWT_ACCESS_SECRET: secret(32), JWT_REFRESH_SECRET: secret(32), WASL_STORAGE_DRIVER: 'prisma', CORS_ORIGINS: 'http://127.0.0.1' };
     for (const suite of ['db-identity-boundary.cjs', 'db-verified-subjects.cjs', 'db-assessment-sensitive.cjs', 'db-learning-support.cjs']) {
       checked(run(process.execPath, ['-r', 'ts-node/register/transpile-only', '--test', 'test/' + suite],
