@@ -66,6 +66,21 @@ jobs:
           pnpm --filter @wasl/api build
           pnpm --filter @wasl/api typecheck
           pnpm --filter @wasl/api test
+      - name: Python AI service and NestJS HTTP integration
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wasl-ai-venv"
+          python="$RUNNER_TEMP/wasl-ai-venv/bin/python"
+          "$python" -m pip install -r apps/ai/requirements-dev.txt
+          (cd apps/ai && "$python" -m pytest -q)
+
+          export WASL_AI_SERVICE_KEY="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
+          export WASL_AI_URL=http://127.0.0.1:18080
+          export WASL_AI_DAILY_LIMIT=40
+          PYTHONPATH=apps/ai "$python" -m uvicorn --app-dir apps/ai/tests http_fixture:app --host 127.0.0.1 --port 18080 &
+          ai_pid=$!
+          trap 'kill "$ai_pid" 2>/dev/null || true; wait "$ai_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 "$WASL_AI_URL/health"
+          pnpm --filter @wasl/api exec node -r ts-node/register/transpile-only --test test/ai-http.integration.cjs
       - name: Web typecheck, lint, production build and proxy tests
         run: |
           pnpm --filter @wasl/web typecheck
