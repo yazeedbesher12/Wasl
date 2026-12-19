@@ -544,7 +544,7 @@ export function SubmissionPanel({
     ['CLOSED', 'GRADING'].includes(assessment.status) &&
     sub.status !== 'IN_PROGRESS';
   return (
-    <section className="panel">
+    <section className="panel submission-panel">
       <h2>{assessment?.title || (ar ? 'التسليم' : 'Submission')}</h2>
       {error && <p role="alert">{error}</p>}
       <p className={'badge tone-' + toneForStatus(sub.status)}>{word(sub.status, ar)}</p>

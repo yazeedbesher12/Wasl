@@ -14,11 +14,18 @@ are PostgreSQL UUID strings, not browser fixture IDs. Persistence entities in
 | RefreshToken (`refresh_tokens`) | UUID id; userId FK; unique tokenHash; expiresAt; nullable revokedAt; createdAt | SHA-256 hash of opaque refresh token. Rotation conditionally consumes the old row and creates the replacement in one transaction. No plaintext token returned by repositories or inspection endpoints. |
 | AcademicYear (`academic_years`) | UUID id; schoolId FK; name; startDate/endDate `@db.Date`; archived; unique schoolId/name | CRUD excluding delete, including archive/unarchive. Dates are validated and must contain all existing semesters. |
 | Semester (`semesters`) | UUID id; schoolId; academicYearId FK; name; date-only startDate/endDate | CRUD excluding delete; dates contained by year. There is no archive/active field and no unique name constraint. |
-| Grade (`grades`) | UUID id; schoolId FK; name; PostgreSQL Int level; unique schoolId/level | CRUD excluding delete. No artificial supported-grade list or archive flag. |
+| Grade (`grades`) | UUID id; schoolId FK; name; PostgreSQL Int level; unique schoolId/level | CRUD excluding delete. Create and supplied update levels must be whole numbers from 0 to 2147483647 (inclusive). No fixed supported-grade list or archive flag. |
 | Section (`sections`) | UUID id; schoolId; gradeId/yearId FKs (`academicYearId`); name; unique gradeId/academicYearId/name | CRUD excluding delete; relationships checked in the same school. Grade/year identifiers are immutable after creation to avoid moving historical relationships. |
 | Subject (`subjects`) | UUID id; schoolId FK; nameAr/nameEn; nullable code | CRUD excluding delete. Code is NOT unique in this schema. No active/archive field. |
 | SectionSubject (`section_subjects`) | UUID id; schoolId; sectionId/subjectId FKs; nullable teacherId UUID; unique sectionId/subjectId | Assignment create/update; teacher can be changed/unassigned only to an eligible teacher or null. Section/subject identifiers are immutable. No active/archive/status field. |
 | Enrollment (`enrollments`) | UUID id; schoolId; sectionId FK; studentId UUID; EnrollmentStatus ACTIVE/TRANSFERRED/GRADUATED/WITHDRAWN; createdAt; unique sectionId/studentId | Create/update status. Section/student identifiers are immutable. No extra academicYearId: year comes through section. No deletion. |
+
+The grade-level minimum is an application rule, confirmed on 2026-12-20: zero is
+valid, negative levels are invalid, and there is no 1–12 restriction. The schema
+and existing records are unchanged. Existing negative records remain readable;
+the web editor requires a valid level when resaving them. No automatic cleanup
+or renumbering is performed. PostgreSQL's signed `Int` has no nonnegative CHECK
+constraint; writes that bypass the API are not covered by this application rule.
 
 All timestamp responses are UTC ISO-8601 (`...Z`). Academic date-only inputs and
 outputs are exactly `YYYY-MM-DD`; internal UTC midnight is an adapter convention

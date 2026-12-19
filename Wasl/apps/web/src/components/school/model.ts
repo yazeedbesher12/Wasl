@@ -1,5 +1,5 @@
 
-import { commonMessages, formatSchoolNumber, type Locale, type Page } from '@wasl/shared';
+import { commonMessages, formatSchoolNumber, GRADE_LEVEL_VALIDATION_MESSAGE, type Locale, type Page } from '@wasl/shared';
 import { catalog, word, type Field, type Row } from '@/lib/connected/catalog';
 import { all, api } from '@/lib/connected/http';
 
@@ -71,7 +71,7 @@ const copy: Record<string, readonly [string, string]> = {
   audienceHelp: ['A section audience receives the announcement through the selected teaching assignment.','عند اختيار شعبة، يُوجَّه الإعلان إلى جمهور إسناد التدريس المحدّد.'],
   publish: ['Publish','نشر'], publishHelp: ['The announcement will be visible to its audience and notifications will be sent where applicable.','سيظهر الإعلان للجمهور المحدّد، وسيُرسل إشعار إلى المستخدمين المعنيين.'],
   archiveAnnouncement: ['The announcement will be removed from its audience’s published announcements.','سيُزال الإعلان من قائمة الإعلانات المنشورة لدى جمهوره.'],
-  body: ['Announcement content','نص الإعلان'], level: ['Grade level','ترتيب الصف'], levelHelp: ['Enter the grade number, for example 7.','أدخل رقم الصف، مثل ٧.'],
+  body: ['Announcement content','نص الإعلان'], level: ['Grade level','ترتيب الصف'], levelHelp: ['Enter a whole number from 0 to 2147483647, for example 7. Zero is allowed; negative numbers are not.','أدخل عددًا صحيحًا من 0 إلى 2147483647، مثل 7. يُسمح بالصفر ولا يُسمح بالأعداد السالبة.'],
   dateHelp: ['Use Gregorian dates. The start date must come before or equal the end date.','استخدم التواريخ الميلادية. يجب ألّا يتجاوز تاريخ البداية تاريخ النهاية.'],
   semesterDates: ['Both dates must fall within the selected academic year.','يجب أن يقع التاريخان ضمن السنة الدراسية المحدّدة.'],
   startAfterEnd: ['Enter an end date on or after the start date.','أدخل تاريخ انتهاء يوافق تاريخ البداية أو يليه.'],
@@ -169,8 +169,17 @@ export function academicFields(key: string): Field[] {
     : fields;
 }
 export function requestError(locale: Locale, error: unknown) {
-  const { status, body } = (error ?? {}) as { status?: number; body?: { message?: unknown } };
+  const { status, body } = (error ?? {}) as { status?: number; body?: { message?: unknown; details?: unknown } };
   const message = typeof body?.message === 'string' ? body.message : '';
+  if (status === 400) {
+    if (Array.isArray(body?.details) && body.details.includes(GRADE_LEVEL_VALIDATION_MESSAGE)) return translate(locale, 'gradeLevelInvalid');
+    const attendanceKey = message === 'Attendance cannot be recorded for a future day' ? 'attendanceFuture'
+      : message === 'Use a valid YYYY-MM-DD calendar date' ? 'calendarDateInvalid'
+      : message === 'Each student can appear once' ? 'attendanceDuplicate'
+      : Array.isArray(body?.details) && body.details.some(detail => typeof detail === 'string' && /^entries\.\d+\.note must be shorter than or equal to 500 characters$/.test(detail)) ? 'attendanceNoteLong'
+      : undefined;
+    if (attendanceKey) return translate(locale, attendanceKey);
+  }
   const key = message.includes('Identity already exists') ? 'duplicateIdentity'
     : message.includes('The global user is inactive') ? 'globalUnavailable'
     : message.includes('outside this year') ? 'dateConflict'

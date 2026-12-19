@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { GRADE_LEVEL_MIN, GRADE_LEVEL_MAX } from '@wasl/shared';
 import { ActionGroup, ActionLink, Button, Dialog, EmptyState, Feedback, SelectField, Surface, TextAreaField, TextField } from '@/components/design-system';
 import { all, api } from '@/lib/connected/http';
 import type { Field, Row } from '@/lib/connected/catalog';
@@ -145,6 +146,7 @@ function EditorFields({ area, record, refs, eligible, params, role, back }: {
       else if (field.type === 'email' && !(event.currentTarget.elements.namedItem(field.key) as HTMLInputElement).validity.valid) issues[field.key] = t('emailError');
       else if (field.type === 'password' && ([...value].length < 12 || new TextEncoder().encode(value).length > 72)) issues[field.key] = t('passwordError');
       else if (value.length > (limits[field.key] ?? Infinity)) issues[field.key] = t('lengthError');
+      else if (area === 'grades' && field.key === 'level' && (!Number.isInteger(Number(value)) || Number(value) < GRADE_LEVEL_MIN || Number(value) > GRADE_LEVEL_MAX)) issues[field.key] = t('gradeLevelInvalid');
       else if (field.type === 'number' && (!Number.isInteger(Number(value)) || Number(value) < -2147483648 || Number(value) > 2147483647)) issues[field.key] = t('invalidInput');
       if (field.optional && !value) payload[field.key] = null;
       else payload[field.key] = field.type === 'number' ? Number(value) : value;
@@ -197,6 +199,9 @@ function EditorFields({ area, record, refs, eligible, params, role, back }: {
           const placeholder = key === 'email' ? 'name@example.org' : field.type === 'date' || field.type === 'password' ? undefined : name;
           if (field.type === 'textarea') return <TextAreaField key={key} {...props} maxLength={limits[key]} dir="auto" rows={6} placeholder={placeholder} />;
           return <TextField key={key} {...props} type={field.type} maxLength={limits[key]} minLength={field.type === 'password' ? 12 : undefined} placeholder={placeholder}
+            min={area === 'grades' && key === 'level' ? GRADE_LEVEL_MIN : undefined}
+            max={area === 'grades' && key === 'level' ? GRADE_LEVEL_MAX : undefined}
+            step={area === 'grades' && key === 'level' ? 1 : undefined}
             autoComplete={field.type === 'password' ? 'new-password' : field.type === 'email' ? 'email' : key === 'fullName' ? 'name' : undefined}
             dir={['email','code','nameEn','password','startDate','endDate'].includes(key) ? 'ltr' : 'auto'} />;
         })}

@@ -40,6 +40,48 @@ Memory records reset on API restart; file bytes alone do not preserve their
 metadata. Persistent PostgreSQL/Prisma setup, migrations, RLS and private S3/MinIO
 verification remain the next infrastructure phase.
 
+## Grade-level validation
+
+School-admin grade create/edit forms and API POST/PATCH validation accept whole
+numbers from `0` to `2147483647`. Zero is valid; negative values, fractions and
+out-of-range numbers are rejected. The form includes matching input bounds and
+Arabic/English guidance. Existing negative records are preserved without cleanup.
+
+Regression checks after building shared contracts:
+
+```sh
+npx --yes pnpm@10.28.0 --filter @wasl/web test:grades
+npx --yes pnpm@10.28.0 --filter @wasl/api test --runTestsByPath test/grade-level.memory.spec.ts test/phase1.memory.spec.ts
+```
+
+The `dev:memory` API process does not hot-reload source changes. An already
+running API retains its loaded validators until restarted. Restarting it clears
+in-memory records, so defer that restart until local saved work can be discarded.
+The isolated regression tests exercise the updated API without restarting it.
+
+## Attendance calendar
+
+The attendance picker and API future-date validation use the school calendar
+(`Asia/Hebron`), independent of the browser, device, server or UTC date. The
+picker defaults to that date and limits selection to it or an earlier date.
+Attendance dates remain `YYYY-MM-DD` calendar values; recorded timestamps remain
+UTC instants. The page explains the time zone and displays bilingual corrections
+for future/invalid dates, duplicate students and notes exceeding 500 characters.
+
+For example, at `2026-12-19T21:30:00Z`, Moscow is already on December 20 but
+Hebron is still on December 19. December 20 becomes valid at Hebron midnight
+(`22:00Z` in this winter example), before UTC midnight.
+
+Regression checks (after building shared contracts as above):
+
+```sh
+npx --yes pnpm@10.28.0 --filter @wasl/web test:attendance
+npx --yes pnpm@10.28.0 --filter @wasl/api test --runTestsByPath test/attendance-date.memory.spec.ts test/learning-support.memory.spec.ts
+```
+
+These use an isolated memory app and rendered component tests, without writing
+to a running development server or its records.
+
 ## Native device
 
 Copy `apps/mobile/.env.example` to `apps/mobile/.env`. Set `EXPO_PUBLIC_API_URL`

@@ -9,6 +9,9 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test:session": "node --test test/session-proxy.cjs",
+    "test:attendance": "node --test test/attendance.cjs",
+    "test:grades": "node --test test/grade-level.cjs",
+    "test:receipt": "node --test test/submission-receipt.cjs",
     "test:integration": "node test/api-flows.cjs",
     "test:demo": "node test/demo-review.cjs",
     "test:mobile": "node test/mobile-flows.cjs"

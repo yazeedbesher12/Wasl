@@ -297,6 +297,18 @@ textarea[aria-invalid="true"] { border-color: #B33838; }
 .learning-page { max-width: 1240px; margin-inline: auto; }
 .learning-panel { padding: 24px; display: grid; gap: 18px; }
 .learning-panel > h2 { font-size: 18px; }
+/* Receipt metadata needs its own inset: bare panels intentionally have no padding. */
+.submission-panel {
+  padding-block: clamp(16px, 3vw, 24px);
+  padding-inline: clamp(16px, 3vw, 24px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  text-align: start;
+}
+.submission-panel > * { min-width: 0; overflow-wrap: anywhere; }
+.submission-panel > .badge { justify-self: start; max-inline-size: 100%; white-space: normal; }
+.submission-panel .button { max-inline-size: 100%; white-space: normal; }
 .learning-context { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-bottom: 1px solid var(--border); padding: 0 0 20px; margin-bottom: 24px; font-size: 13px; }
 .child-switcher { max-width: 600px; margin-bottom: 24px; }
 .child-switcher select { border-color: #B9CEF8; background: #F6F9FF; }

@@ -1,7 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDefined, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { ACTIVITY_ACTIONS, ENROLLMENT_STATUSES, LINK_STATUSES, PUBLISH_STATUSES, QUESTION_TYPES, RESOURCE_TYPES, SCHOOL_ROLES } from '@wasl/shared';
+import { ACTIVITY_ACTIONS, ENROLLMENT_STATUSES, GRADE_LEVEL_MIN, GRADE_LEVEL_MAX, GRADE_LEVEL_VALIDATION_MESSAGE, LINK_STATUSES, PUBLISH_STATUSES, QUESTION_TYPES, RESOURCE_TYPES, SCHOOL_ROLES } from '@wasl/shared';
 import type { ActivityAction, EnrollmentStatus, LinkStatus, Locale, PublishStatus, QuestionType, ResourceType, SchoolRole } from '@wasl/shared';
 
 export const Trim = () => Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value);
@@ -92,7 +92,8 @@ export class CreateSemesterDto {
 export class UpdateSemesterDto extends PartialType(CreateSemesterDto, { skipNullProperties: false }) {}
 export class CreateGradeDto {
   @ApiProperty() @Trim() @IsString() @Length(1, 200) name: string;
-  @ApiProperty() @IsDefined() @IsInt() @Min(-2147483648) @Max(2147483647) level: number;
+  @ApiProperty({ minimum: GRADE_LEVEL_MIN, maximum: GRADE_LEVEL_MAX, description: GRADE_LEVEL_VALIDATION_MESSAGE })
+  @IsDefined() @IsInt({ message: GRADE_LEVEL_VALIDATION_MESSAGE }) @Min(GRADE_LEVEL_MIN, { message: GRADE_LEVEL_VALIDATION_MESSAGE }) @Max(GRADE_LEVEL_MAX, { message: GRADE_LEVEL_VALIDATION_MESSAGE }) level: number;
 }
 export class UpdateGradeDto extends PartialType(CreateGradeDto, { skipNullProperties: false }) {}
 export class CreateSectionDto {

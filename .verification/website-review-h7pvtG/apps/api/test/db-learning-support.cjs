@@ -1,0 +1,249 @@
+// Run against a marker-verified PostgreSQL 17 disposable lab only (pnpm ci:database).
+const assert = require('node:assert/strict');
+const { createHmac, randomUUID } = require('node:crypto');
+const { test } = require('node:test');
+const { PrismaClient } = require('@prisma/client');
+const { PrismaStorage } = require('../src/foundation/prisma.adapter');
+const { FoundationService } = require('../src/foundation/foundation.service');
+const { LearningService } = require('../src/foundation/learning.service');
+const { AssessmentService } = require('../src/foundation/assessment.service');
+const { ContentService } = require('../src/foundation/content.service');
+const { SupportContext } = require('../src/foundation/support.context');
+const { ScheduleService } = require('../src/foundation/schedule.service');
+const { DiscussionService } = require('../src/foundation/discussion.service');
+const { ImportService } = require('../src/foundation/import.service');
+const { TrackingService } = require('../src/foundation/tracking.service');
+const { SkillsService } = require('../src/foundation/skills.service');
+const { CatchUpService } = require('../src/foundation/catchup.service');
+const { AlertsService } = require('../src/foundation/alerts.service');
+
+const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platform', academicAdmin: 'wasl_academic_admin', assessmentStaff: 'wasl_assessment_staff' };
+const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
+const notFound = e => e.getStatus?.() === 404;
+const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const TABLES = ['timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+  'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
+
+test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
+  const urls = { tenant: process.env.DATABASE_URL, auth: process.env.AUTH_DATABASE_URL, platform: process.env.PLATFORM_DATABASE_URL,
+    academicAdmin: process.env.ACADEMIC_ADMIN_DATABASE_URL, assessmentStaff: process.env.ASSESSMENT_STAFF_DATABASE_URL };
+  const marker = process.env.WASL_LAB_ID;
+  assert.ok(/^wasl-pg17-lab-[a-f0-9]{10}$/.test(marker ?? '') && !process.env.MIGRATION_DATABASE_URL);
+  for (const [name, value] of Object.entries(urls)) {
+    const parsed = new URL(value);
+    assert.ok(parsed.hostname === '127.0.0.1' && parsed.pathname === '/wasl_db02_disposable' && parsed.username === roles[name]);
+  }
+  const key = Buffer.from(process.env.WASL_SUBJECT_PROOF_KEY ?? '', 'hex');
+  assert.equal(key.length, 32);
+  const client = value => {
+    const parsed = new URL(value); parsed.searchParams.set('connection_limit', '1');
+    const db = new PrismaClient({ datasources: { db: { url: parsed.href } } });
+    t.after(() => db.$disconnect());
+    return db;
+  };
+  const tenant = client(urls.tenant);
+  const staffDb = client(urls.assessmentStaff);
+  const academicDb = client(urls.academicAdmin);
+  const platformDb = client(urls.platform);
+  const [platform] = await platformDb.$queryRaw`SELECT m.id AS "membershipId", m.user_id AS sub, u.email, 'PLATFORM_ADMIN' AS role,
+    NULL::uuid AS "schoolId" FROM public.memberships m JOIN public.users u ON u.id = m.user_id WHERE m.role = 'PLATFORM_ADMIN' LIMIT 1`;
+
+  const storage = await PrismaStorage.open(urls, key);
+  t.after(() => storage.onModuleDestroy());
+  const foundation = new FoundationService(storage);
+  const learning = new LearningService(storage);
+  const grading = new AssessmentService(storage);
+  const content = new ContentService(storage);
+  const ctx = new SupportContext(storage);
+  const schedule = new ScheduleService(ctx);
+  const discussions = new DiscussionService(ctx);
+  const importer = new ImportService(storage);
+  const tracking = new TrackingService(ctx);
+  const skills = new SkillsService(ctx);
+  const catchUp = new CatchUpService(ctx);
+  const alerts = new AlertsService(ctx);
+
+  const password = randomUUID();
+  const email = () => `fictional-${randomUUID()}@wasl.test`;
+  const actor = ({ user, membership }) => ({ sub: user.id, email: user.email, role: membership.role, schoolId: membership.schoolId, membershipId: membership.id });
+  async function fixtures(name) {
+    const school = await foundation.createSchool(platform, { name });
+    const admin = actor(await foundation.provisionAdministrator(platform, school.id, { email: email(), fullName: 'Fictional Admin', password }));
+    const create = async role => actor(await foundation.createUser(admin, { email: email(), fullName: `Fictional ${role}`, password, role }));
+    const teacher = await create('TEACHER');
+    const outsider = await create('TEACHER');
+    const student = await create('STUDENT');
+    const peer = await create('STUDENT');
+    const parent = await create('PARENT');
+    const link = await foundation.createLink(admin, { parentId: parent.sub, studentId: student.sub });
+    await foundation.linkStatus(admin, link.id, 'VERIFIED');
+    const year = await foundation.saveAcademic(admin, 'academicYears', { name: 'Fictional Year', startDate: '2026-01-01', endDate: '2027-12-31' });
+    const grade = await foundation.saveAcademic(admin, 'grades', { name: 'Fictional Grade', level: 8 });
+    const section = await foundation.saveAcademic(admin, 'sections', { name: 'A', gradeId: grade.id, academicYearId: year.id });
+    const subject = await foundation.saveAcademic(admin, 'subjects', { nameEn: 'Fictional Subject', nameAr: 'مادة' });
+    const assignment = await foundation.saveAcademic(admin, 'sectionSubjects', { sectionId: section.id, subjectId: subject.id, teacherId: teacher.sub });
+    await foundation.saveAcademic(admin, 'enrollments', { sectionId: section.id, studentId: student.sub });
+    await foundation.saveAcademic(admin, 'enrollments', { sectionId: section.id, studentId: peer.sub });
+    const unit = await content.createUnit(teacher, { sectionSubjectId: assignment.id, title: 'Unit' });
+    const lesson = await content.createLesson(teacher, { unitId: unit.id, title: 'Lesson', body: 'Fictional body' });
+    await content.updateLesson(teacher, lesson.id, { status: 'PUBLISHED' });
+    const bank = await learning.createQuestionBank(teacher, { subjectId: subject.id, name: 'Bank' });
+    const q1 = await learning.createQuestion(teacher, bank.id, { type: 'MULTIPLE_CHOICE', text: 'One', points: 4, options: [{ text: 'A', isCorrect: true }, { text: 'B', isCorrect: false }] });
+    const q2 = await learning.createQuestion(teacher, bank.id, { type: 'MULTIPLE_CHOICE', text: 'Two', points: 6, options: [{ text: 'A', isCorrect: true }, { text: 'B', isCorrect: false }] });
+    return { school, admin, teacher, outsider, student, peer, parent, section, subject, assignment, lesson, bank, q1, q2 };
+  }
+  const a = await fixtures('Fictional Support Alpha');
+  const b = await fixtures('Fictional Support Beta');
+
+  const install = (tx, p) => tx.$queryRaw`SELECT set_config('app.assessment_proof', ${p.payload}, true) IS NOT NULL, set_config('app.assessment_tag', ${p.tag}, true) IS NOT NULL`;
+  async function proof(tx, who, target, operation, options = {}) {
+    const [binding] = await tx.$queryRaw`SELECT oid::text AS database, pg_backend_pid() AS pid, pg_current_xact_id()::text AS xid, session_user::text AS login
+      FROM pg_catalog.pg_database WHERE datname = current_database()`;
+    const payload = JSON.stringify([binding.database, binding.pid, binding.xid, binding.login, Date.now() + 15000,
+      who.sub, who.membershipId, options.school ?? who.schoolId, `assessment:${operation}`, target]);
+    return { payload, tag: createHmac('sha256', key).update(payload).digest('hex') };
+  }
+  const as = (db, who, operation, work, target = who.sub, options) => db.$transaction(async tx => { await install(tx, await proof(tx, who, target, operation, options)); return work(tx); });
+
+  let evidenceAssessment;
+  await t.test('every workflow succeeds through the restricted runtime roles', async () => {
+    const slot = await schedule.create(a.admin, { sectionSubjectId: a.assignment.id, weekday: 1, startsAt: '08:00', endsAt: '08:45', room: 'Lab' });
+    await assert.rejects(schedule.create(a.admin, { sectionSubjectId: a.assignment.id, weekday: 1, startsAt: '08:15', endsAt: '09:00' }), e => e.getStatus?.() === 409);
+    await assert.rejects(schedule.create(b.admin, { sectionSubjectId: a.assignment.id, weekday: 2, startsAt: '08:00', endsAt: '08:45' }), notFound);
+    assert.deepEqual((await schedule.list(a.student)).map(e => e.slot.id), [slot.id]);
+    assert.deepEqual((await schedule.list(a.teacher)).map(e => e.class.subjectNameAr), ['مادة']);
+    assert.deepEqual(await schedule.list(a.outsider), []);
+    assert.equal((await schedule.child(a.parent, a.student.sub)).length, 1);
+    await schedule.update(a.admin, slot.id, { room: null });
+
+    const thread = await discussions.create(a.student, { sectionSubjectId: a.assignment.id, title: 'Question', body: 'Fictional question' });
+    await discussions.reply(a.teacher, thread.id, 'Fictional answer');
+    assert.equal((await discussions.get(a.peer, thread.id)).posts.length, 1);
+    await assert.rejects(discussions.get(b.student, thread.id), notFound);
+    await discussions.lock(a.teacher, thread.id, true);
+    await assert.rejects(discussions.reply(a.student, thread.id, 'Late'), e => e.getStatus?.() === 409);
+
+    await discussions.registerDevice(a.parent, { token: 'not-an-expo-token-' + randomUUID(), platform: 'WEB' });
+    const result = await importer.import(a.admin, `email,fullName,role,password\n${email()},Fictional Import,student,${password}\n`);
+    assert.equal(result.created, 1);
+
+    await tracking.saveAttendance(a.teacher, { sectionSubjectId: a.assignment.id, date: day(0), entries: [{ studentId: a.student.sub, status: 'ABSENT' }, { studentId: a.peer.sub, status: 'PRESENT' }] });
+    for (const offset of [-1, -2]) await tracking.saveAttendance(a.teacher, { sectionSubjectId: a.assignment.id, date: day(offset), entries: [{ studentId: a.student.sub, status: 'ABSENT' }] });
+    assert.equal((await tracking.myAttendance(a.student)).counts.ABSENT, 3);
+    assert.equal((await tracking.myAttendance(a.peer)).counts.PRESENT, 1);
+    assert.equal((await tracking.childAttendance(a.parent, a.student.sub)).records.length, 3);
+    await tracking.saveProgress(a.peer, a.lesson.id, 100);
+    assert.equal((await tracking.classProgress(a.teacher, a.assignment.id)).students.find(s => s.student.id === a.peer.sub).completed, 1);
+
+    const base = await skills.create(a.teacher, { subjectId: a.subject.id, nameAr: 'أساس', nameEn: 'Base' });
+    const next = await skills.create(a.teacher, { subjectId: a.subject.id, nameAr: 'تالي', nameEn: 'Next', prerequisiteIds: [base.id] });
+    await skills.setQuestionSkills(a.teacher, a.q1.id, [base.id]);
+    await skills.setQuestionSkills(a.teacher, a.q2.id, [next.id]);
+    assert.deepEqual((await skills.questionSkills(a.teacher, a.q1.id)).skillIds, [base.id]);
+    await assert.rejects(skills.setQuestionSkills(a.outsider, a.q1.id, []), notFound);
+
+    const work = await grading.create(a.teacher, { sectionSubjectId: a.assignment.id, type: 'ASSIGNMENT', title: 'Evidence' });
+    evidenceAssessment = work;
+    await grading.replaceQuestions(a.teacher, work.id, { questions: [{ questionId: a.q1.id, order: 0 }, { questionId: a.q2.id, order: 1 }] });
+    const published = await grading.publish(a.teacher, work.id);
+    const options = Object.fromEntries(published.questions.map(q => [q.id, q.options.find(o => o.isCorrect).id]));
+    const submitted = await grading.save(a.student, work.id, { answers: [a.q1, a.q2].map(q => ({ questionId: q.id, optionId: options[q.id] })) }, true);
+    await grading.transition(a.teacher, work.id, 'close');
+    await grading.grade(a.teacher, submitted.id, { answers: [{ questionId: a.q1.id, score: 4 }, { questionId: a.q2.id, score: 1.5 }] });
+    await grading.transition(a.teacher, work.id, 'release');
+    const map = await skills.mySkillMap(a.student);
+    const scores = Object.fromEntries(map.subjects[0].skills.map(s => [s.skill.id, s.score]));
+    assert.deepEqual(scores, { [base.id]: 100, [next.id]: 25 });
+    assert.equal((await skills.childSkillMap(a.parent, a.student.sub)).subjects[0].skills.length, 2);
+
+    const rule = await skills.createRule(a.teacher, { sectionSubjectId: a.assignment.id, skillId: next.id, threshold: 60, lessonId: a.lesson.id });
+    assert.deepEqual((await skills.myLearningPath(a.student)).items.map(i => i.ruleId), [rule.id]);
+    assert.equal((await skills.childLearningPath(a.parent, a.student.sub)).items.length, 1);
+
+    const plan = await catchUp.create(a.teacher, { sectionSubjectId: a.assignment.id, studentId: a.student.sub, missedFrom: day(-1), missedTo: day(0), deadline: day(10), studyDays: [0, 1, 2, 3, 4, 5, 6] });
+    assert.ok(plan.items.some(i => i.kind === 'LESSON' && i.lessonId === a.lesson.id));
+    const ticked = await catchUp.markItem(a.student, plan.id, plan.items[0].id, true);
+    assert.ok(ticked.items[0].doneAt);
+    await assert.rejects(catchUp.markItem(a.peer, plan.id, plan.items[0].id, true), notFound);
+    assert.equal((await catchUp.child(a.parent, a.student.sub)).length, 1);
+
+    const scan = await alerts.scan(a.teacher, a.assignment.id);
+    const absence = scan.alerts.find(v => v.kind === 'REPEATED_ABSENCE');
+    assert.equal(absence?.student.id, a.student.sub);
+    assert.equal((await alerts.scan(a.teacher, a.assignment.id)).created, 0);
+    const intervention = await alerts.createIntervention(a.teacher, { sectionSubjectId: a.assignment.id, studentId: a.student.sub, alertId: absence.id, goal: 'Attend', actions: 'Call home' });
+    await alerts.updateIntervention(a.admin, intervention.id, { status: 'COMPLETED' });
+    assert.equal((await alerts.list(a.admin, { status: 'ACKNOWLEDGED' })).length, 1);
+    assert.deepEqual(await alerts.list(b.teacher, {}), []);
+    assert.equal((await schedule.scheduleCheck(a.teacher, a.assignment.id, day(0))).sameDay, 0);
+  });
+
+  await t.test('direct SQL without a proof sees and writes nothing', async () => {
+    for (const table of TABLES) assert.deepEqual(await tenant.$queryRawUnsafe(`SELECT * FROM public.${table}`), [], table);
+    await assert.rejects(tenant.$executeRaw`INSERT INTO public.skill_evidence (id, school_id, student_id, section_subject_id, assessment_id, earned, possible)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.student.sub}::uuid, ${a.assignment.id}::uuid, ${evidenceAssessment.id}::uuid, 1, 1)`, denied);
+    await assert.rejects(tenant.$executeRaw`UPDATE public.skill_evidence SET earned = 0`, denied);
+    await assert.rejects(tenant.$executeRaw`UPDATE public.catch_up_plans SET student_id = ${a.peer.sub}::uuid`, denied);
+    await assert.rejects(tenant.$executeRaw`DELETE FROM public.attendance_records`, denied);
+    await assert.rejects(tenant.$executeRaw`INSERT INTO public.timetable_slots (id, school_id, section_subject_id, weekday, starts_at, ends_at)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.assignment.id}::uuid, 2, '09:00', '09:45')`, denied);
+  });
+
+  await t.test('signed proofs grant only their own relationships', async () => {
+    // A student can read only their own rows, never classmates'.
+    await as(tenant, a.peer, 'metadata', async tx => {
+      const rows = await tx.$queryRaw`SELECT student_id FROM public.attendance_records`;
+      assert.deepEqual([...new Set(rows.map(r => r.student_id))], [a.peer.sub]);
+      assert.deepEqual(await tx.$queryRaw`SELECT id FROM public.skill_evidence`, []);
+      assert.deepEqual(await tx.$queryRaw`SELECT id FROM public.support_alerts`, []);
+      assert.deepEqual(await tx.$queryRaw`SELECT id FROM public.devices`, []);
+    });
+    // A student cannot mark their own attendance or post as someone else.
+    await assert.rejects(as(tenant, a.student, 'metadata', tx => tx.$executeRaw`INSERT INTO public.attendance_records (id, school_id, section_subject_id, student_id, date, status, recorded_by)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.assignment.id}::uuid, ${a.student.sub}::uuid, ${day(-5)}::date, 'PRESENT', ${a.student.sub}::uuid)`), denied);
+    await assert.rejects(as(tenant, a.student, 'metadata', tx => tx.$executeRaw`INSERT INTO public.discussions (id, school_id, section_subject_id, author_id, title, body)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.assignment.id}::uuid, ${a.teacher.sub}::uuid, 'Forged', 'Forged')`), denied);
+    // Progress only for published lessons of an enrolled class, and only for oneself.
+    await assert.rejects(as(tenant, a.student, 'metadata', tx => tx.$executeRaw`INSERT INTO public.lesson_view_progress (id, school_id, lesson_id, student_id, progress)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.lesson.id}::uuid, ${a.peer.sub}::uuid, 10)`), denied);
+    // A student cannot close their own catch-up plan or alerts.
+    assert.equal(await as(tenant, a.student, 'metadata', tx => tx.$executeRaw`UPDATE public.catch_up_plans SET status = 'CANCELLED'`), 0);
+    // A teacher outside the class sees no class rows and cannot write them.
+    await as(tenant, a.outsider, 'content-write', async tx => {
+      for (const table of ['attendance_records', 'skill_evidence', 'catch_up_plans', 'support_alerts', 'intervention_plans', 'discussions']) assert.deepEqual(await tx.$queryRawUnsafe(`SELECT id FROM public.${table}`), [], table);
+    });
+    await assert.rejects(as(tenant, a.outsider, 'content-write', tx => tx.$executeRaw`INSERT INTO public.support_alerts (id, school_id, section_subject_id, student_id, kind, metric, period_key)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.assignment.id}::uuid, ${a.student.sub}::uuid, 'LOW_SKILL', 1, 'forged')`), denied);
+    // A proof for school A carries no authority over school B rows.
+    await as(tenant, a.teacher, 'content-write', async tx => {
+      assert.deepEqual(await tx.$queryRaw`SELECT id FROM public.timetable_slots WHERE school_id = ${b.school.id}::uuid`, []);
+    }, undefined, { school: b.school.id });
+    // A parent sees the linked child's rows, not the classmate's.
+    await as(tenant, a.parent, 'read', async tx => {
+      const rows = await tx.$queryRaw`SELECT DISTINCT student_id FROM public.attendance_records`;
+      assert.deepEqual(rows.map(r => r.student_id), [a.student.sub]);
+    }, a.student.sub);
+    await as(tenant, a.parent, 'read', async tx => assert.deepEqual(await tx.$queryRaw`SELECT id FROM public.attendance_records`, []), a.peer.sub);
+  });
+
+  await t.test('release evidence must equal the stored marks', async () => {
+    await assert.rejects(as(staffDb, a.teacher, 'staff-release', tx => tx.$executeRaw`INSERT INTO public.skill_evidence (id, school_id, student_id, section_subject_id, assessment_id, earned, possible)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.peer.sub}::uuid, ${a.assignment.id}::uuid, ${evidenceAssessment.id}::uuid, 10, 10)`, evidenceAssessment.id), denied);
+    await assert.rejects(as(staffDb, a.teacher, 'staff-release', tx => tx.$executeRaw`INSERT INTO public.skill_evidence (id, school_id, student_id, section_subject_id, assessment_id, earned, possible)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.student.sub}::uuid, ${a.assignment.id}::uuid, ${evidenceAssessment.id}::uuid, 10, 10)`, evidenceAssessment.id), denied);
+    await assert.rejects(as(staffDb, b.teacher, 'staff-release', tx => tx.$executeRaw`INSERT INTO public.skill_evidence (id, school_id, student_id, section_subject_id, assessment_id, earned, possible)
+      VALUES (${randomUUID()}::uuid, ${a.school.id}::uuid, ${a.student.sub}::uuid, ${a.assignment.id}::uuid, ${evidenceAssessment.id}::uuid, 5.5, 10)`, evidenceAssessment.id, { school: a.school.id }), denied);
+    await assert.rejects(staffDb.$executeRaw`SELECT * FROM public.skill_evidence`, denied);
+  });
+
+  await t.test('push targets and section load reveal nothing outside their purpose', async () => {
+    await as(tenant, a.teacher, 'metadata', async tx => {
+      const ids = (await tx.$queryRaw`SELECT id FROM public.notifications`).map(n => n.id);
+      // Rows written by earlier transactions never yield push tokens.
+      assert.deepEqual(await tx.$queryRaw`SELECT * FROM wasl_support.push_targets(${a.school.id}::uuid, ${ids}::uuid[])`, []);
+    });
+    const load = await as(tenant, a.student, 'metadata', tx => tx.$queryRaw`SELECT same_day, same_week FROM wasl_support.section_load(${a.school.id}::uuid, ${a.assignment.id}::uuid, ${day(0)}::date)`);
+    assert.deepEqual(load, [{ same_day: 0, same_week: 0 }]);
+    await assert.rejects(academicDb.$executeRaw`DELETE FROM public.discussions`, denied);
+  });
+});

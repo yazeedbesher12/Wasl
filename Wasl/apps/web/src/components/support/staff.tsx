@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ALERT_STATUSES, ATTENDANCE_STATUSES, formatSchoolDate, skillLevel } from '@wasl/shared';
+import { ALERT_STATUSES, ATTENDANCE_STATUSES, formatSchoolDate, schoolCalendarDay, skillLevel } from '@wasl/shared';
 import type { AlertKind, AlertStatus, AttendanceSheetDto, AttendanceStatus, CatchUpPlanDto, CatchUpPreviewDto, ClassDto, ClassSkillMapDto, DiscussionDetailDto, InterventionDto, PathRuleDto, QuestionAuthorDto, SkillDto, SupportAlertDto, TimetableEntryDto, UserImportResult } from '@wasl/shared';
 import { ActionGroup, Badge, Breadcrumbs, Button, Dialog, EmptyState, Icon, Metric, PageHeader, SelectField, Surface, Table, TextAreaField, TextField } from '@/components/design-system';
 import { client, useApiSession } from '@/components/connected/session';
@@ -29,6 +29,7 @@ const words: Record<string, [string, string]> = {
   moderatorNote: ['بصفتك مديرًا للمدرسة يمكنك إغلاق النقاش أو إعادة فتحه، ولا يمكنك الرد فيه.', 'As a school administrator you can lock or reopen the discussion, but not reply in it.'],
   importHelp: ['ملف CSV بالأعمدة: email, fullName, role, password. كلمة المرور مطلوبة للحسابات الجديدة فقط. لا يُحفظ شيء إذا كان في الملف خطأ.', 'CSV columns: email, fullName, role, password. Passwords are needed only for new accounts. Nothing is saved if any row has an error.'],
   class: ['الشعبة والمادة', 'Class and subject'], choose: ['اختر', 'Choose'], all: ['الكل', 'All'], date: ['التاريخ', 'Date'], save: ['حفظ', 'Save'],
+  schoolDateHint: ['يُسجّل الحضور حسب تاريخ المدرسة (Asia/Hebron)، وقد يختلف عن تاريخ جهازك.', 'Attendance uses the school calendar (Asia/Hebron), which may differ from your device date.'],
   student: ['الطالب', 'Student'], status: ['الحالة', 'Status'], note: ['ملاحظة', 'Note'], allPresent: ['الكل حاضر', 'Mark all present'],
   saveAttendance: ['حفظ الحضور', 'Save attendance'], noStudents: ['لا يوجد طلبة نشطون في هذه الشعبة.', 'No active students in this class.'],
   chooseClass: ['اختر شعبة للمتابعة.', 'Choose a class to continue.'], progress: ['إنجاز الدروس', 'Lesson completion'], completed: ['دروس مكتملة', 'Lessons completed'],
@@ -142,12 +143,12 @@ function StaffAttendance() {
   const { t } = useCopy();
   const classes = useClasses();
   const [classId, setClassId] = useState('');
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(schoolCalendarDay);
   return <><Header area="attendance" />
     {!classes.data ? <Surface><RequestState error={classes.error} retry={classes.retry} /></Surface> : <div className="teacher-flow staff-support">
       <Surface><div className="ds-surface-body staff-form-grid">
         <ClassPicker classes={classes.data} value={classId} onChange={setClassId} />
-        <TextField label={t('date')} type="date" max={today()} value={day} onChange={e => setDay(e.target.value)} />
+        <TextField label={t('date')} hint={t('schoolDateHint')} type="date" max={schoolCalendarDay()} value={day} onChange={e => setDay(e.target.value)} />
       </div></Surface>
       {classId ? <><AttendanceSheet key={classId + day} classId={classId} day={day} /><ClassProgress key={'p' + classId} classId={classId} /></> : <Surface><EmptyState icon="attendance" title={t('chooseClass')} /></Surface>}
     </div>}</>;

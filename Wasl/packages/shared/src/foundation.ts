@@ -40,6 +40,10 @@ export interface MembershipCreate { email: string; role: SchoolRole }
 export interface SchoolAdministratorCreate { email: string; fullName?: string; password?: string; preferredLanguage?: Locale }
 export interface AcademicYearDto { id: string; schoolId: string; name: string; startDate: string; endDate: string; archived: boolean }
 export interface SemesterDto { id: string; schoolId: string; academicYearId: string; name: string; startDate: string; endDate: string }
+/** Grade levels include zero; retain PostgreSQL's integer ceiling without a fixed grade list. */
+export const GRADE_LEVEL_MIN = 0;
+export const GRADE_LEVEL_MAX = 2147483647;
+export const GRADE_LEVEL_VALIDATION_MESSAGE = `Grade level must be a whole number from ${GRADE_LEVEL_MIN} to ${GRADE_LEVEL_MAX}`;
 export interface GradeDto { id: string; schoolId: string; name: string; level: number }
 export interface SectionDto { id: string; schoolId: string; gradeId: string; academicYearId: string; name: string }
 export interface SubjectDto { id: string; schoolId: string; nameAr: string; nameEn: string; code: string | null }

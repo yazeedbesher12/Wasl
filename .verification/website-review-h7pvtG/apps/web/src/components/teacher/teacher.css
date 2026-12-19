@@ -1,0 +1,53 @@
+
+.teacher-workspace .ds-sidebar { gap: var(--ds-space-4); }
+.teacher-auth { max-inline-size: 42rem; margin-inline: auto; padding: var(--ds-space-8); }
+.teacher-brand,.teacher-header-start,.teacher-header-actions { display:flex; align-items:center; gap:var(--ds-space-2); min-inline-size:0; }
+.teacher-brand { color:var(--ds-ink); }
+.teacher-brand > span { display:grid; place-items:center; flex:0 0 2.4rem; block-size:2.4rem; background:var(--ds-brand); color:white; border-radius:var(--ds-control); font:700 1.3rem var(--ds-font-ar); }
+.teacher-brand small { display:block; font-weight:400; color:var(--ds-muted); }
+.teacher-sidebar-footer { margin-block-start:auto; }
+.teacher-workspace .ds-nav details { border-block-start:1px solid var(--ds-line); padding-block:var(--ds-space-1); }
+.teacher-workspace .ds-nav summary { cursor:pointer; color:var(--ds-muted); padding:.4rem .55rem; font-weight:650; }
+.teacher-workspace .ds-nav a { padding-block:.45rem; }
+.teacher-header-start { flex:1 1 0%; font-weight:700; }
+.teacher-header-actions { flex:0 0 auto; }
+.teacher-header-actions select { inline-size:auto; min-block-size:2.4rem; padding:.25rem .5rem; border-radius:var(--ds-control); border-color:var(--ds-control-line); }
+.teacher-header-start > bdi,.teacher-identity > bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.teacher-identity { max-inline-size:13rem; min-inline-size:2.6rem; }
+.teacher-flow,.teacher-form { display:grid; gap:var(--ds-space-4); min-inline-size:0; }
+.teacher-form fieldset { display:grid; gap:var(--ds-space-4); min-inline-size:0; margin:0; padding:0; border:0; }
+.teacher-form :is(input,select,textarea):not([type="radio"],[type="checkbox"]) { inline-size:100%; max-inline-size:100%; padding:.45rem .65rem; }
+.teacher-form :is([type="checkbox"],[type="radio"]) { inline-size:1.15rem; min-block-size:0; margin:0; }
+.teacher-check { display:flex; flex-direction:row; align-items:center; gap:var(--ds-space-2); }
+.teacher-editor { max-inline-size:53rem; }
+.teacher-columns,.teacher-fields,.teacher-metrics { display:grid; gap:var(--ds-space-4); grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.teacher-columns { grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr)); align-items:start; }
+.teacher-fields dt { color:var(--ds-muted); font-size:.8rem; }
+.teacher-fields dd { margin-block-start:.2rem; overflow-wrap:anywhere; }
+.teacher-filter { display:flex; gap:var(--ds-space-3); align-items:end; flex-wrap:wrap; }
+.teacher-filter .ds-field { flex:1 1 11rem; }
+.teacher-filter :is(input,select) { padding:.45rem .65rem; }
+.teacher-directory th[scope="row"] { min-inline-size:8rem; font-weight:650; }
+.teacher-workspace .teacher-directory a:not(.ds-button),.teacher-inline { color:var(--ds-brand); }
+.teacher-inline { text-decoration:underline; text-underline-offset:.18em; }
+.teacher-list { list-style:none; margin:0; display:grid; gap:var(--ds-space-3); }
+.teacher-list:not(.ds-surface-body) { padding:0; }
+.teacher-list > li,.teacher-question-row { display:flex; align-items:baseline; justify-content:space-between; gap:var(--ds-space-3); flex-wrap:wrap; min-inline-size:0; }
+.teacher-list > li > :first-child { min-inline-size:0; }
+.teacher-text { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
+.teacher-assessment-item { padding:var(--ds-space-4); border:1px solid var(--ds-line); background:var(--ds-soft); border-radius:var(--ds-control); }
+.teacher-assessment-item h3 { overflow-wrap:anywhere; }
+.teacher-note { color:var(--ds-muted); }
+.teacher-workspace .ds-dialog p + p { margin-block-start:var(--ds-space-3); }
+@media (max-width:690px) {
+  .teacher-identity { inline-size:2.6rem; padding-inline:0; }
+  .teacher-identity > bdi { display:none; }
+  .teacher-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ds-space-3); }
+  .teacher-metrics .ds-metric { padding:var(--ds-space-3); gap:var(--ds-space-2); overflow-wrap:anywhere; }
+  .teacher-directory table,.teacher-directory tbody { display:block; }
+  .teacher-directory thead { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+  .teacher-directory tr { display:grid; grid-template-columns:minmax(0,1fr); padding:var(--ds-space-3) var(--ds-space-4); border-block-start:1px solid var(--ds-line); }
+  .teacher-workspace .teacher-directory :is(td,th)[role] { display:flex; justify-content:space-between; align-items:baseline; gap:var(--ds-space-3); min-inline-size:0; padding:.27rem 0; border:0; overflow-wrap:anywhere; }
+  .teacher-directory td[data-label]::before { content:attr(data-label); color:var(--ds-muted); font-size:.78em; flex:0 0 min(37%,9rem); }
+  .teacher-directory th a { min-inline-size:0; }
+}
