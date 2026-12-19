@@ -2,6 +2,12 @@
 const assert = require('node:assert/strict');
 const { createHmac, randomUUID } = require('node:crypto');
 const { test } = require('node:test');
+const { mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { NestFactory } = require('@nestjs/core');
+const request = require('supertest');
+const { configureApp } = require('../src/setup');
 const { PrismaClient } = require('@prisma/client');
 const { PrismaStorage } = require('../src/foundation/prisma.adapter');
 const { FoundationService } = require('../src/foundation/foundation.service');
@@ -95,6 +101,33 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
   const a = await fixtures('Fictional Support Alpha');
   const b = await fixtures('Fictional Support Beta');
 
+  const filesDir = await mkdtemp(join(tmpdir(), 'wasl-postgres-acceptance-'));
+  t.after(() => rm(filesDir, { recursive: true, force: true }));
+  process.env.WASL_FILES_DIR = filesDir;
+  const { AppModule } = require('../src/app.module');
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  t.after(() => app.close());
+  configureApp(app);
+  await app.init();
+
+  async function api(method, path, token, status, body) {
+    const call = request(app.getHttpServer())[method]('/api/v1' + path);
+    if (token) call.set('Authorization', 'Bearer ' + token);
+    if (body !== undefined) call.send(body);
+    const response = await call;
+    assert.equal(response.status, status, method + ' ' + path);
+    return response.body;
+  }
+
+  async function login(email, pass = password, status = 200) {
+    return api('post', '/auth/login', null, status, { email, password: pass });
+  }
+
+  const teacherToken = (await login(a.teacher.email)).accessToken;
+  const studentToken = (await login(a.student.email)).accessToken;
+  const parentToken = (await login(a.parent.email)).accessToken;
+  const adminToken = (await login(a.admin.email)).accessToken;
+
   const install = (tx, p) => tx.$queryRaw`SELECT set_config('app.assessment_proof', ${p.payload}, true) IS NOT NULL, set_config('app.assessment_tag', ${p.tag}, true) IS NOT NULL`;
   async function proof(tx, who, target, operation, options = {}) {
     const [binding] = await tx.$queryRaw`SELECT oid::text AS database, pg_backend_pid() AS pid, pg_current_xact_id()::text AS xid, session_user::text AS login
@@ -150,7 +183,16 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     const submitted = await grading.save(a.student, work.id, { answers: [a.q1, a.q2].map(q => ({ questionId: q.id, optionId: options[q.id] })) }, true);
     await grading.transition(a.teacher, work.id, 'close');
     await grading.grade(a.teacher, submitted.id, { answers: [{ questionId: a.q1.id, score: 4 }, { questionId: a.q2.id, score: 1.5 }] });
-    await grading.transition(a.teacher, work.id, 'release');
+    const studentSkills = '/me/skills';
+    const childSkills = '/parent/children/' + a.student.sub + '/skills';
+    const skillScores = map => Object.fromEntries(map.subjects[0].skills.map(s => [s.skill.id, s.score]));
+    for (const [path, token] of [[studentSkills, studentToken], [childSkills, parentToken]]) {
+      assert.deepEqual(skillScores(await api('get', path, token, 200)), { [base.id]: null, [next.id]: null });
+    }
+    await api('post', '/assessments/' + work.id + '/release', teacherToken, 200);
+    for (const [path, token] of [[studentSkills, studentToken], [childSkills, parentToken]]) {
+      assert.deepEqual(skillScores(await api('get', path, token, 200)), { [base.id]: 100, [next.id]: 25 });
+    }
     const map = await skills.mySkillMap(a.student);
     const scores = Object.fromEntries(map.subjects[0].skills.map(s => [s.skill.id, s.score]));
     assert.deepEqual(scores, { [base.id]: 100, [next.id]: 25 });
@@ -158,7 +200,13 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
 
     const rule = await skills.createRule(a.teacher, { sectionSubjectId: a.assignment.id, skillId: next.id, threshold: 60, lessonId: a.lesson.id });
     assert.deepEqual((await skills.myLearningPath(a.student)).items.map(i => i.ruleId), [rule.id]);
-    assert.equal((await skills.childLearningPath(a.parent, a.student.sub)).items.length, 1);
+    for (const [path, token] of [
+      ['/me/learning-path', studentToken],
+      ['/parent/children/' + a.student.sub + '/learning-path', parentToken],
+    ]) {
+      const result = await api('get', path, token, 200);
+      assert.deepEqual(result.items.map(item => item.ruleId), [rule.id]);
+    }
 
     const plan = await catchUp.create(a.teacher, { sectionSubjectId: a.assignment.id, studentId: a.student.sub, missedFrom: day(-1), missedTo: day(0), deadline: day(10), studyDays: [0, 1, 2, 3, 4, 5, 6] });
     assert.ok(plan.items.some(i => i.kind === 'LESSON' && i.lessonId === a.lesson.id));
@@ -167,13 +215,19 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     await assert.rejects(catchUp.markItem(a.peer, plan.id, plan.items[0].id, true), notFound);
     assert.equal((await catchUp.child(a.parent, a.student.sub)).length, 1);
 
-    const scan = await alerts.scan(a.teacher, a.assignment.id);
+    const scan = await api('post', '/support-alerts/scan', teacherToken, 200, { sectionSubjectId: a.assignment.id });
     const absence = scan.alerts.find(v => v.kind === 'REPEATED_ABSENCE');
     assert.equal(absence?.student.id, a.student.sub);
     assert.equal((await alerts.scan(a.teacher, a.assignment.id)).created, 0);
-    const intervention = await alerts.createIntervention(a.teacher, { sectionSubjectId: a.assignment.id, studentId: a.student.sub, alertId: absence.id, goal: 'Attend', actions: 'Call home' });
-    await alerts.updateIntervention(a.admin, intervention.id, { status: 'COMPLETED' });
-    assert.equal((await alerts.list(a.admin, { status: 'ACKNOWLEDGED' })).length, 1);
+    assert.equal(absence.status, 'OPEN');
+    const intervention = await api('post', '/interventions', teacherToken, 201, {
+      sectionSubjectId: a.assignment.id, studentId: a.student.sub, alertId: absence.id, goal: 'Attend', actions: 'Call home',
+    });
+    assert.equal(intervention.status, 'PLANNED');
+    assert.deepEqual((await api('get', '/support-alerts?status=ACKNOWLEDGED', adminToken, 200)).map(alert => alert.id), [absence.id]);
+    await api('patch', '/interventions/' + intervention.id, adminToken, 200, { status: 'COMPLETED' });
+    const plans = await api('get', '/interventions?status=COMPLETED', teacherToken, 200);
+    assert.deepEqual(plans.map(plan => plan.id), [intervention.id]);
     assert.deepEqual(await alerts.list(b.teacher, {}), []);
     assert.equal((await schedule.scheduleCheck(a.teacher, a.assignment.id, day(0))).sameDay, 0);
   });
@@ -246,4 +300,21 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     assert.deepEqual(load, [{ same_day: 0, same_week: 0 }]);
     await assert.rejects(academicDb.$executeRaw`DELETE FROM public.discussions`, denied);
   });
+
+  await t.test('school suspension blocks fresh and existing school administrator sessions until reactivation', async () => {
+    const platformPassword = process.env.WASL_LAB_PLATFORM_PASSWORD;
+    assert.ok(platformPassword, 'Disposable platform credentials are required');
+    const platformToken = (await login(platform.email, platformPassword)).accessToken;
+    const schoolPath = '/admin/schools/' + a.school.id;
+    const overview = '/school/academic-overview';
+    assert.equal((await api('get', overview, adminToken, 200)).school.id, a.school.id);
+    assert.equal((await api('patch', schoolPath, platformToken, 200, { active: false })).active, false);
+    await login(a.admin.email, password, 401);
+    await api('get', overview, adminToken, 401);
+    assert.equal((await api('patch', schoolPath, platformToken, 200, { active: true })).active, true);
+    const restored = await login(a.admin.email);
+    assert.equal(restored.user.activeSchoolId, a.school.id);
+    assert.equal((await api('get', overview, restored.accessToken, 200)).school.id, a.school.id);
+  });
+
 });
