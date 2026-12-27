@@ -127,6 +127,44 @@ async function main() {
     assert((await response).ok());
     await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
   }
+  if (process.argv.includes('--adaptive-only')) {
+    const button = name => page.getByRole('button', { name, exact: true }).first();
+    const choose = async (field, option) => {
+      await button(field).click();
+      await page.getByText(option, { exact: true }).last().click();
+    };
+    const auth = await fetch(api + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'teacher1@wasl.test', password }) });
+    const { accessToken } = await auth.json();
+    const skill = await fetch(api + '/skills', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+      body: JSON.stringify({ subjectId: '00000000-0000-4000-8000-000000000404', nameEn: 'Sums', nameAr: 'الجمع' }) });
+    assert.equal(skill.status, 201);
+    await login('teacher1@wasl.test');
+    await button('More').click();
+    await button('Create activity').click();
+    await choose('Class', 'Mathematics · أ');
+    await choose('Unit', 'Foundations');
+    await choose('Question bank', 'Fictional Mathematics Bank');
+    await button('Sums').click();
+    await button('What is two plus two?').click();
+    await button('Approve questions and publish').click();
+    await page.getByText('Foundations', { exact: true }).waitFor();
+    await button('Sign out').click();
+    await login('student1@wasl.test');
+    await button('More').click();
+    await button('Learning path').click();
+    await button('Start').click();
+    await button('Four').waitFor();
+    assert.equal(await button('Show hint and record assistance').count(), 0);
+    await button('Four').click();
+    await page.getByText('Insufficient evidence', { exact: true }).waitFor();
+    await button('عربي').click();
+    await page.getByText('أدلة غير كافية', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS mobile teacher publication and student diagnostic in English and Arabic');
+    return;
+  }
   await login('student1@wasl.test');
   await page.getByRole('button', { name: 'Tasks', exact: true }).first().click();
   await page.getByText('Fictional open practice', { exact: true }).waitFor();

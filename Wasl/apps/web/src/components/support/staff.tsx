@@ -1,4 +1,5 @@
 'use client';
+import { Adaptive } from './adaptive';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -281,11 +282,12 @@ function QuestionTagging({ subjectId, skills, onSaved }: { subjectId: string; sk
 
 // ---------- Learning path rules ----------
 function StaffPaths() {
-  const { t } = useCopy();
+  const { t, role, ar } = useCopy();
   const classes = useClasses();
   const [classId, setClassId] = useState('');
   const current = classes.data?.find(c => c.assignment.id === classId);
   return <><Header area="paths" />
+    {role === 'TEACHER' && <Adaptive ar={ar} lesson={id => '/teacher/lessons/' + id} />}
     {!classes.data ? <Surface><RequestState error={classes.error} retry={classes.retry} /></Surface> : <div className="teacher-flow staff-support">
       <Surface><div className="ds-surface-body staff-form-grid"><ClassPicker classes={classes.data} value={classId} onChange={setClassId} /></div></Surface>
       {current ? <RuleWorkspace key={classId} cls={current} /> : <Surface><EmptyState icon="route" title={t('chooseClass')} /></Surface>}

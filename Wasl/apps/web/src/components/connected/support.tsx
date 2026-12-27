@@ -6,6 +6,7 @@ import type { AttendanceStatus, AttendanceSummaryDto, CatchUpPlanDto, ClassDto, 
 import { errorText } from '@/lib/connected/http';
 import { client, useApiSession } from './session';
 import { CountUp, Stagger, StaggerItem } from '../motion';
+import { Adaptive } from '../support/adaptive';
 import { Tutor } from './tutor';
 
 /** Student and parent learning-support pages, inside the connected workspace. */
@@ -48,7 +49,8 @@ export function LearnerSupport({ page, role, child, school, id, href }: { page: 
     case 'timetable': return <Timetable {...props} />;
     case 'attendance': return <Attendance {...props} />;
     case 'skills': return <Skills {...props} />;
-    case 'path': return <Path {...props} />;
+    case 'path': return <><Adaptive key={child + school} ar={ar} child={parent ? child : undefined} school={school}
+      lesson={lessonId => href('lessons', lessonId)} /><Path {...props} /></>;
     case 'catchup': return <CatchUp {...props} />;
     case 'discussions': return parent ? null : id ? <Thread id={id} ar={ar} href={href} /> : <Discussions ar={ar} href={href} />;
     case 'tutor': return parent || id ? null : <Tutor href={href} />;

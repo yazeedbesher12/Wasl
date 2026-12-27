@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -104,6 +104,7 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
   const filesDir = await mkdtemp(join(tmpdir(), 'wasl-postgres-acceptance-'));
   t.after(() => rm(filesDir, { recursive: true, force: true }));
   process.env.WASL_FILES_DIR = filesDir;
+  process.env.WASL_ADAPTIVE_KEY = require('node:crypto').randomBytes(32).toString('hex');
   const { AppModule } = require('../src/app.module');
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
   t.after(() => app.close());
@@ -174,6 +175,31 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     await skills.setQuestionSkills(a.teacher, a.q2.id, [next.id]);
     assert.deepEqual((await skills.questionSkills(a.teacher, a.q1.id)).skillIds, [base.id]);
     await assert.rejects(skills.setQuestionSkills(a.outsider, a.q1.id, []), notFound);
+
+    const activity = await api('post', '/adaptive', teacherToken, 201, {
+      sectionSubjectId: a.assignment.id, unitId: a.lesson.unitId, bankId: a.bank.id,
+      targetIds: [base.id], mode: 'PRACTICE', limit: 2,
+      items: [{ id: a.q1.id, skillId: base.id, difficulty: 2, hint: 'Think again' }],
+    });
+    const path = '/adaptive/' + activity.id;
+    const first = await api('post', path + '/start', studentToken, 200, {});
+    assert.equal(first.current.id, a.q1.id);
+    assert.equal(first.current.options[0].isCorrect, undefined);
+    await api('post', path + '/help', studentToken, 200, { questionId: a.q1.id });
+    const submit = () => api('post', path + '/answer', studentToken, 200,
+      { questionId: a.q1.id, optionId: first.current.options.find(o => o.text === 'A').id });
+    const [done, retry] = await Promise.all([submit(), submit()]);
+    assert.deepEqual(done, retry);
+    assert.equal(done.report[0].assisted, 1);
+    assert.equal(done.stop, 'exhausted');
+    const childView = await api('get', '/adaptive/children/' + a.student.sub + '?schoolId=' + a.school.id, parentToken, 200);
+    assert.equal(childView.activities[0].progress[0].report[0].finding, 'insufficient');
+    await api('get', '/adaptive/children/' + a.peer.sub + '?schoolId=' + a.school.id, parentToken, 404);
+    for (const actor of [a.peer, b.student, a.outsider]) {
+      await as(tenant, actor, 'metadata', async tx => assert.deepEqual(await tx.adaptiveSession.findMany(), []));
+    }
+    await as(tenant, a.teacher, 'metadata', async tx => assert.equal(await tx.adaptiveSession.count(), 1));
+    await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.adaptiveSession.updateMany({ data: { state: '{}' } })).count, 0));
 
     const work = await grading.create(a.teacher, { sectionSubjectId: a.assignment.id, type: 'ASSIGNMENT', title: 'Evidence' });
     evidenceAssessment = work;

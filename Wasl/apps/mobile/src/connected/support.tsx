@@ -6,6 +6,7 @@ import type { AttendanceStatus, AttendanceSummaryDto, CatchUpPlanDto, ClassDto, 
 import { Button, Card, Field, Select, Txt, haptic, styles } from '../ui';
 import { enterAt, useRoleTheme } from '../theme';
 import { useEducationMotion } from '../education';
+import { NativeAdaptive } from './adaptive';
 import { useConnected } from './context';
 
 /** Student and parent learning support on mobile. Same API and rules as the web app. */
@@ -66,7 +67,7 @@ export function NativeSupport() {
     case 'timetable': return <Timetable />;
     case 'attendance': return <Attendance />;
     case 'skills': return <Skills />;
-    case 'path': return <Path />;
+    case 'path': return <><NativeAdaptive key={n.child?.student.id + ':' + n.child?.school.id} /><Path /></>;
     case 'catchup': return <CatchUp />;
     case 'discussions': return n.role === 'STUDENT' ? (n.route.id ? <Thread id={n.route.id} /> : <Discussions />) : null;
     case 'tutor': return n.role === 'STUDENT' && !n.route.id ? <Tutor /> : null;

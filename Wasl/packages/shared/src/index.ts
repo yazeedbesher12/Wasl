@@ -56,3 +56,5 @@ export * from './communication';
 export * from './support';
 export * from './localization';
 export * from './ai';
+export * from './adaptive';
+export * from './adaptive-form';

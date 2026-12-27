@@ -21,6 +21,7 @@ import { ConnectedProvider, confirmAction, useConnected } from './context';
 import { RecordForm } from './form';
 import { AssessmentView, SubmissionView } from './workflows';
 import { download } from './files';
+import { NativeAdaptive } from './adaptive';
 import { NativeLessonProgress, NativeSupport, supportPages } from './support';
 
 const welcomeTheme: Record<string, 'platform' | 'school' | 'teacher' | 'student' | 'parent'> = {
@@ -233,6 +234,7 @@ function Content() {
             intro={(welcomeIntro[role ?? ''] ?? welcomeIntro.STUDENT)[ar ? 0 : 1]}
           />
         )}
+        {role === 'TEACHER' && route.page === 'more' && <NativeAdaptive />}
         <NativeQuickActions
           rows={roleNav[role!]
             .filter((p) => p !== route.page)

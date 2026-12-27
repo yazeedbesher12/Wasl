@@ -322,6 +322,43 @@ async function main() {
     console.log('PASS independent new school, administrator assignment, account save, fresh sign-in and workspace visibility');
     return;
   }
+  if (process.argv.includes('--adaptive-only')) {
+    const teacher = await signIn('teacher1@wasl.test');
+    const skill = await browserJson(teacher.page, 'skills', { subjectId: id(404), nameAr: 'الجمع', nameEn: 'Sums' });
+    assert.equal(skill.status, 201);
+    await teacher.page.goto(base + '/teacher/paths');
+    const editor = teacher.page.locator('.adaptive-box');
+    await editor.getByText('Create activity', { exact: true }).click();
+    for (const [name, value] of [['Class', 405], ['Unit', 407], ['Question bank', 701]])
+      await editor.getByRole('combobox', { name, exact: true }).selectOption(id(value));
+    await editor.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('PRACTICE');
+    await editor.getByLabel('Sums').check();
+    await editor.getByLabel('What is two plus two?').check();
+    await editor.getByLabel('Optional hint').fill('Use a number line');
+    await editor.getByText('Approve questions and publish').click();
+    await editor.locator('article').waitFor();
+    const student = await signIn('student1@wasl.test', 390);
+    await student.page.goto(base + '/student/path');
+    const activity = student.page.locator('.adaptive-box');
+    await activity.getByText('Start', { exact: true }).click();
+    await activity.getByText('Show hint and record assistance').click();
+    await activity.getByText('Use a number line').waitFor();
+    await student.page.reload();
+    await activity.getByText('Use a number line').waitFor();
+    await activity.getByText('Four', { exact: true }).click();
+    await activity.getByText(/1 correct with help/).waitFor();
+    await student.page.getByRole('button', { name: 'عربي', exact: true }).click();
+    await activity.getByText(/أدلة غير كافية/).waitFor();
+    assert(await activity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    const parent = await signIn('parent@wasl.test');
+    await parent.page.goto(base + '/parent/path?child=' + id(112) + '&school=' + id(1));
+    await parent.page.locator('.adaptive-box').getByText(/1 correct with help/).waitFor();
+    await parent.page.locator('.adaptive-box a').first().click();
+    await parent.page.waitForURL(url => url.pathname.endsWith('/lessons/' + id(408)));
+    console.log('PASS adaptive publish, hint, resume, report, Arabic and parent lesson');
+    return;
+  }
+
   if (process.argv.includes('--support-only')) {
     const admin = await signIn('admin1@wasl.test');
     const teacher = await signIn('teacher1@wasl.test');

@@ -5,6 +5,7 @@ import "./education.css";
 import "./vibrant.css";
 import "./stage.css";
 import "./support.css";
+import "./adaptive.css";
 import { MotionRoot } from "@/components/motion";
 
 export const metadata: Metadata = {
