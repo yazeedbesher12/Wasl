@@ -157,10 +157,17 @@ async function main() {
     await button('Start').click();
     await button('Four').waitFor();
     assert.equal(await button('Show hint and record assistance').count(), 0);
-    await button('Four').click();
+    assert.equal(await button('Help me start').count(), 0);
+    await button('Five').click();
     await page.getByText('Insufficient evidence', { exact: true }).waitFor();
+    await button('Help me start').click();
+    await page.getByText(/Explanation unavailable/).waitFor();
+    await page.getByText(/No fresh approved question/).waitFor();
+    await button('Simpler explanation').click();
+    await page.getByText('Review the basics', { exact: true }).first().waitFor();
     await button('عربي').click();
     await page.getByText('أدلة غير كافية', { exact: true }).waitFor();
+    await button('مثال آخر').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS mobile teacher publication and student diagnostic in English and Arabic');
     return;

@@ -29,7 +29,14 @@ class Usage(Strict):
 
 
 # ---------- Tutor ----------
+class Support(Strict):
+    level: Literal["guide", "hint", "example", "foundation"]
+    simpler: bool
+    variant: int = Field(ge=1, le=1000)
+
+
 class TutorRequest(Strict):
+    support: Support | None = None
     locale: Locale
     subject: str = Field(min_length=1, max_length=200)
     question: str = Field(min_length=1, max_length=2000)

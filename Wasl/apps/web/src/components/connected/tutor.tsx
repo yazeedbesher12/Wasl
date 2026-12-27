@@ -1,4 +1,5 @@
 'use client';
+import { coachingCopy } from '@wasl/shared';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AiStatusDto, ClassDto, LessonDto, TutorAnswerDto, TutorTurn } from '@wasl/shared';
@@ -65,6 +66,7 @@ export function Tutor({ href }: { href: (page: string, id?: string) => string })
 
   if (loadError) return <p className="form-alert" role="alert">{aiErrorText(loadError, ar)}</p>;
   if (!classes || !status) return <p role="status" className="sp-loading">{ar ? 'جاري التحميل...' : 'Loading...'}</p>;
+  if (status.assistancePaused) return <p role="status">{coachingCopy(ar).locked}</p>;
   if (!status.enabled) return <div className="panel sp-empty"><span className="sp-empty-icon" aria-hidden="true">✨</span>
     <h2>{ar ? 'المساعد الذكي غير مفعّل بعد' : 'The AI tutor is not on yet'}</h2>
     <p className="muted">{ar ? 'سيظهر هنا عندما تفعّله المدرسة.' : 'It appears here once your school switches it on.'}</p></div>;

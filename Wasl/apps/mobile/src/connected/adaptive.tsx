@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { adaptiveCopy, explain, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
 import { Button, Card, Field, Select, Txt } from '../ui';
+import { NativeCoaching } from './coaching';
 import { useConnected } from './context';
 
 export function NativeAdaptive() {
@@ -69,6 +70,7 @@ export function NativeAdaptive() {
           {p.current.hint ? <Txt>{p.current.hint}</Txt> : p.current.canHelp && <Button disabled={busy || failed}
             onPress={() => void act('adaptive/' + a.id + '/help', { questionId: p.current!.id })}>{t.hint}</Button>}
         </View>}
+        <NativeCoaching progress={p} disabled={busy || failed} send={(route, body) => void act('adaptive/' + a.id + '/' + route, body)} />
         {p.stop && <Txt>{t[p.stop]}</Txt>}
         {p.report?.map(r => {
           const copy = explain(r, ar);

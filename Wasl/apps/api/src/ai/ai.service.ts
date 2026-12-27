@@ -10,6 +10,8 @@ import type { AiRequestKind, Lesson, SectionSubject } from '../foundation/entiti
 import type { Repositories } from '../foundation/repositories';
 import { SupportContext } from '../foundation/support.context';
 import { localDay } from '../foundation/support.tables';
+import { allowAssistance, assistancePaused } from '../foundation/coaching.policy';
+import type { SupportLevel } from '@wasl/shared';
 import { AiClient } from './ai.client';
 import type { AiUsage } from './ai.client';
 import type { AiQuestionsDto, AiRubricDto, AiSummaryDto, TutorAskDto } from './ai.dto';
@@ -32,16 +34,21 @@ export class AiService {
   }
 
   status(actor: AuthUser): Promise<AiStatusDto> {
-    return this.ctx.run(actor, ['TEACHER', 'STUDENT'], async r => ({ enabled: this.client.enabled, ...await this.usage(r, actor) }));
+    return this.ctx.run(actor, ['TEACHER', 'STUDENT'], async r => ({ enabled: this.client.enabled, ...await this.usage(r, actor),
+      ...(actor.role === 'STUDENT' && await assistancePaused(r, actor.sub) ? { assistancePaused: true } : {}) }));
   }
 
-  async ask(actor: AuthUser, input: TutorAskDto): Promise<TutorAnswerDto> {
+  async ask(actor: AuthUser, input: TutorAskDto, coaching?: {
+    lessonIds: string[]; level: SupportLevel; simpler: boolean; variant: number;
+  }): Promise<TutorAnswerDto> {
     const locale = input.locale ?? 'ar';
     const prepared = await this.ctx.run(actor, ['STUDENT'], async r => {
+      await allowAssistance(r, actor.sub);
       await this.admit(r, actor);
       const assignment = (await studentClasses(r, actor.sub)).find(a => a.id === input.sectionSubjectId);
       if (!assignment) throw notFound();
-      const lessons = (await classLessons(r, assignment.id)).filter(l => l.status === 'PUBLISHED');
+      const lessons = (await classLessons(r, assignment.id)).filter(l => l.status === 'PUBLISHED' &&
+        (!coaching || coaching.lessonIds.includes(l.id)));
       if (input.lessonId && !lessons.some(l => l.id === input.lessonId)) throw notFound();
       // The focused lesson leads; the rest keep course order.
       const ordered = input.lessonId ? [...lessons.filter(l => l.id === input.lessonId), ...lessons.filter(l => l.id !== input.lessonId)] : lessons;
@@ -50,12 +57,20 @@ export class AiService {
     const result = await this.client.post<{ answer: string; citations: { sourceId: string; title: string; quote: string }[]; grounded: boolean; usage: AiUsage }>('/v1/tutor/answer', {
       locale, subject: prepared.subject, question: input.question, history: input.history ?? [], sources: prepared.sources,
       focusSourceId: input.lessonId ?? null,
+      ...(coaching ? { support: { level: coaching.level, simpler: coaching.simpler, variant: coaching.variant } } : {}),
+    });
+    const usage = await this.log(actor, 'TUTOR', result.usage);
+    await this.ctx.run(actor, ['STUDENT'], async r => {
+      await allowAssistance(r, actor.sub);
+      if (!(await studentClasses(r, actor.sub)).some(c => c.id === input.sectionSubjectId)) throw notFound();
+      const visible = (await classLessons(r, input.sectionSubjectId)).filter(l => l.status === 'PUBLISHED').map(source);
+      if (!prepared.sources.every(s => visible.some(v => v.id === s.id && v.title === s.title && v.text === s.text))) throw notFound();
     });
     const known = new Map(prepared.sources.map(s => [s.id, s.title]));
     return {
       answer: result.answer, grounded: result.grounded,
       citations: result.citations.filter(c => known.has(c.sourceId)).map(c => ({ lessonId: c.sourceId, title: known.get(c.sourceId)!, quote: c.quote })),
-      usage: await this.log(actor, 'TUTOR', result.usage),
+      usage,
     };
   }
 

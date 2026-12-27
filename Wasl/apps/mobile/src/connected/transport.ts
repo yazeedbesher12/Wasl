@@ -54,7 +54,7 @@ export class NativeApi {
         ...init.headers,
       },
       // AI answers come from a model and can take longer than ordinary requests.
-      signal: AbortSignal.timeout(path.startsWith('ai/') ? 120_000 : 20000),
+      signal: AbortSignal.timeout(path.startsWith('ai/') || /^adaptive\/[\da-f-]+\/explain$/i.test(path) ? 120_000 : 20000),
     });
   }
   private async failure(r: Response): Promise<never> {

@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } fr
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsObject, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { LOCALES, SUPPORT_ACTIONS, type Locale, type SupportAction } from '@wasl/shared';
+import { CoachingService } from './coaching.service';
 import type { AdaptiveMode, AdaptiveSetup } from '@wasl/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Roles } from '../auth/decorators';
@@ -25,11 +27,31 @@ class Publish implements AdaptiveSetup {
 }
 class Step { @IsUUID() questionId: string }
 class Answer extends Step { @IsUUID() optionId: string }
+class Revision { @IsInt() @Min(0) revision: number }
+class Explanation extends Revision {
+  @IsIn(SUPPORT_ACTIONS) action: SupportAction;
+  @IsIn(LOCALES) locale: Locale;
+}
 class Child { @IsUUID() schoolId: string }
 
 @ApiTags('adaptive') @ApiBearerAuth() @Controller('adaptive')
 export class AdaptiveController {
-  constructor(private service: AdaptiveService) {}
+  constructor(private service: AdaptiveService, private coaching: CoachingService) {}
+
+  @Post(':id/explain') @HttpCode(200) @Roles('STUDENT')
+  explain(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: Explanation) {
+    return this.coaching.explain(actor, id, body.revision, body.action, body.locale);
+  }
+
+  @Post(':id/check') @HttpCode(200) @Roles('STUDENT')
+  check(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: Revision) {
+    return this.coaching.startCheck(actor, id, body.revision);
+  }
+
+  @Post(':id/check/answer') @HttpCode(200) @Roles('STUDENT')
+  answerCheck(@CurrentUser() actor: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: Answer) {
+    return this.coaching.answerCheck(actor, id, body.questionId, body.optionId);
+  }
 
   @Get() @Roles('STUDENT', 'TEACHER')
   home(@CurrentUser() actor: AuthUser) { return this.service.home(actor); }

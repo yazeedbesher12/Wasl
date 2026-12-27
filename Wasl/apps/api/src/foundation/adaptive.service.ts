@@ -8,6 +8,8 @@ import type { Repositories } from './repositories';
 import { SupportContext, classRefs, notFound, people, requireEnrolled, staffClass, visibleClasses } from './support.context';
 import { activeStudents } from './communication.policy';
 import { adaptiveRules, select, summarize, type Pool, type State } from './adaptive.engine';
+import { CoachingService } from './coaching.service';
+import { allowAssistance } from './coaching.policy';
 import { Snapshots } from './adaptive.snapshot';
 
 async function subjectSkills(r: Repositories, subjectId: string): Promise<AdaptiveSkill[]> {
@@ -19,10 +21,9 @@ async function subjectSkills(r: Repositories, subjectId: string): Promise<Adapti
 
 @Injectable()
 export class AdaptiveService {
-  private snapshots: Snapshots;
-  private readonly rules;
-  constructor(private ctx: SupportContext, config: ConfigService) {
-    this.snapshots = new Snapshots(config);
+
+  private readonly rules: ReturnType<typeof adaptiveRules>;
+  constructor(private ctx: SupportContext, config: ConfigService, private snapshots: Snapshots, private coaching: CoachingService) {
     const setting = (name: string) => config.get(name) === undefined ? undefined : Number(config.get(name));
     this.rules = adaptiveRules(setting('WASL_ADAPTIVE_MINIMUM'), setting('WASL_ADAPTIVE_MASTERY'), setting('WASL_ADAPTIVE_FOUNDATION'));
   }
@@ -124,12 +125,13 @@ export class AdaptiveService {
     const pool = this.snapshots.open(row);
     const answered = state.answers.length;
     const student = (await people(r)(session.studentId)).fullName;
+    const support = await this.coaching.describe({ r, row, session, pool, state }, own);
     if (state.current) {
       const q = pool.items.find(i => i.id === state.current)!;
-      const canHelp = row.mode === 'PRACTICE' && !!q.hint;
-      return { student, answered, stop: null, ...(own ? { current: {
+      const canHelp = !support.assistancePaused && row.mode === 'PRACTICE' && !!q.hint;
+      return { student, answered, stop: null, ...support, ...(own && !state.coach?.pending ? { current: {
         id: q.id, text: q.text, options: q.options, canHelp,
-        ...(state.helped && canHelp ? { hint: q.hint } : {}),
+        ...((state.teacherHint ?? state.helped) && canHelp ? { hint: q.hint } : {}),
       } } : {}) };
     }
     const rules = (await r.support.list('rules')).filter(p => p.active && p.sectionSubjectId === row.sectionSubjectId);
@@ -137,10 +139,10 @@ export class AdaptiveService {
     const published = (await r.content.listLessons()).filter(l => l.status === 'PUBLISHED' && units.some(u => u.id === l.unitId));
     const report = pool.skills.map(skill => {
       const linked = published.filter(l => rules.some(p => p.skillId === skill.id && p.lessonId === l.id));
-      const lessons = (linked.length ? linked : published.filter(l => l.unitId === row.unitId)).map(({ id, title }) => ({ id, title }));
+      const lessons = support.assistancePaused ? [] : (linked.length ? linked : published.filter(l => l.unitId === row.unitId)).map(({ id, title }) => ({ id, title }));
       return { skill, target: pool.targets.includes(skill.id), ...summarize(pool, state, skill.id), lessons };
     });
-    return { student, answered, stop: answered >= row.limit ? 'limit' : 'exhausted', report };
+    return { student, answered, ...support, stop: answered >= row.limit ? 'limit' : 'exhausted', report };
   }
 
   private async initial(r: Repositories, row: AdaptivePool, pool: Pool, studentId: string): Promise<State> {
@@ -152,9 +154,15 @@ export class AdaptiveService {
     // Only completed runs from the same mode influence the opening difficulty.
     const ids = new Set((await r.support.list('adaptivePools')).filter(p => p.sectionSubjectId === row.sectionSubjectId && p.mode === row.mode).map(p => p.id));
     for (const s of await r.support.list('adaptiveSessions')) {
-      if (s.studentId !== studentId || !ids.has(s.poolId)) continue;
+      if (s.studentId !== studentId || s.sectionSubjectId !== row.sectionSubjectId) continue;
       const previous: State = JSON.parse(s.state);
-      if (!previous.current) for (const a of previous.answers)
+      if (row.mode === 'PRACTICE' && !previous.current && !ids.has(s.poolId)) {
+        const context = state.diagnosticContext ??= {};
+        for (const a of previous.answers) (context[a.skillId] ??= []).push(a.correct ? 1 : 0);
+      }
+      const attempts = !previous.current && ids.has(s.poolId) ? [...previous.answers] : [];
+      if (row.mode === 'PRACTICE') attempts.push(...(previous.coach?.checks ?? []));
+      for (const a of attempts)
         (state.prior[a.skillId] ??= []).push(a.correct ? (a.helped ? 0.5 : 1) : 0);
     }
     state.current = select(pool, state, row.limit);
@@ -179,14 +187,22 @@ export class AdaptiveService {
       const state: State = JSON.parse(session.state);
       const previous = state.answers.find(a => a.id === questionId);
       if (previous && previous.optionId === optionId) return this.view(r, row, session, true);
-      if (questionId !== state.current) throw new ConflictException('Refresh to continue with the current question');
+      if (state.coach?.pending || questionId !== state.current) throw new ConflictException('Refresh to continue with the current question');
       const q = pool.items.find(i => i.id === questionId)!;
       if (!optionId) {
         if (row.mode !== 'PRACTICE' || !q.hint) throw new BadRequestException('No help available');
+        await allowAssistance(r, actor.sub);
+        if (!(state.teacherHint ?? state.helped)) {
+          const record = state.coach ??= { events: [], checks: [], requests: 0 };
+          record.events.push({ skillId: q.skillId, level: 'hint' });
+        }
+        state.teacherHint = true;
         state.helped = true;
       } else {
         if (!q.options.some(o => o.id === optionId)) throw new BadRequestException('Select one of the current options');
         state.answers.push({ id: q.id, skillId: q.skillId, correct: q.key === optionId, optionId, helped: state.helped });
+        if (state.coach) { delete state.coach.last; state.coach.requests = 0; }
+        state.teacherHint = false;
         state.helped = false;
         state.current = select(pool, state, row.limit);
       }

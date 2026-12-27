@@ -28,6 +28,39 @@ test('student receives a mapped citation from FastAPI over HTTP', async () => {
   });
 });
 
+test('diagnostic remediation passes through the real FastAPI tutor and preserves the original result', async () => {
+  const teacher = await login(app, 'teacher1@wasl.test');
+  const student = await login(app, 'student1@wasl.test');
+  async function post(actor, route, data) {
+    const res = await request(app.getHttpServer()).post('/api/v1/' + route).set('Authorization', bearer(actor.accessToken)).send(data);
+    assert.ok(res.status === 200 || res.status === 201, route + ' ' + res.status);
+    return res.body;
+  }
+  const skill = await post(teacher, 'skills', { subjectId: developmentId(404), nameEn: 'Addition', nameAr: 'الجمع' });
+  const fresh = await post(teacher, 'question-banks/' + developmentId(701) + '/questions', {
+    type: 'MULTIPLE_CHOICE', text: 'How much is three plus three?', points: 1,
+    options: [{ text: 'Six', isCorrect: true }, { text: 'Eight', isCorrect: false }],
+  });
+  const pool = await post(teacher, 'adaptive', { sectionSubjectId: developmentId(405), unitId: developmentId(407),
+    bankId: developmentId(701), targetIds: [skill.id], mode: 'DIAGNOSTIC', limit: 1,
+    items: [{ id: developmentId(711), skillId: skill.id, difficulty: 2 }, { id: fresh.id, skillId: skill.id, difficulty: 1 }] });
+  const step = (name, data = {}) => post(student, 'adaptive/' + pool.id + '/' + name, data);
+  const start = await step('start');
+  assert.equal(start.coaching, undefined);
+  const end = await step('answer', { questionId: start.current.id, optionId: developmentId(731) });
+  await step('explain', { action: 'start', locale: 'en', revision: end.coaching.revision });
+  const taught = await step('start');
+  assert.equal(taught.coaching.message.text, 'Answer from the published lesson.');
+  assert.equal(taught.coaching.lessons[0].id, lessonId);
+  await step('check', { revision: taught.coaching.revision });
+  const check = (await step('start')).coaching.check;
+  assert.equal(check.id, fresh.id);
+  await step('check/answer', { questionId: check.id, optionId: check.options.find(o => o.text === 'Six').id });
+  const final = await step('start');
+  assert.deepEqual(final.report, end.report);
+  assert.equal(final.supportHistory[0].last, 'independent');
+});
+
 test('teacher receives a question draft normalized by FastAPI over HTTP', async () => {
   const teacher = await login(app, 'teacher1@wasl.test');
   const response = await request(app.getHttpServer())

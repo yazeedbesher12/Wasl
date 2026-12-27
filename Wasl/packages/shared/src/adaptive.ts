@@ -21,6 +21,9 @@ export interface AdaptiveProgress {
   student: string; answered: number; stop: 'limit' | 'exhausted' | null;
   current?: { id: string; text: string; options: { id: string; text: string }[]; canHelp: boolean; hint?: string };
   report?: FindingRow[];
+  assistancePaused?: boolean;
+  coaching?: import('./coaching').Coaching;
+  supportHistory?: import('./coaching').SupportSummary[];
 }
 export interface AdaptiveActivity {
   id: string; title: string; mode: AdaptiveMode; limit: number; progress: AdaptiveProgress[];

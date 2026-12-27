@@ -1,10 +1,11 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { AdaptivePool } from './entities';
 import type { Pool } from './adaptive.engine';
 
 // The learner DB role can read class rows. It must never see the pool or answer keys.
+@Injectable()
 export class Snapshots {
   private readonly key?: Buffer;
   constructor(config: ConfigService) {

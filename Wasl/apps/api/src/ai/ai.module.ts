@@ -28,6 +28,7 @@ export class AiController {
 
 @Module({
   controllers: [AiController],
+  exports: [AiService],
   providers: [AiService, SupportContext, { provide: AiClient, useClass: HttpAiClient }],
 })
 export class AiModule {}

@@ -192,7 +192,24 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     assert.deepEqual(done, retry);
     assert.equal(done.report[0].assisted, 1);
     assert.equal(done.stop, 'exhausted');
+    const followup = await learning.createQuestion(a.teacher, a.bank.id, { type: 'MULTIPLE_CHOICE', text: 'New check', points: 1,
+      options: [{ text: 'Yes', isCorrect: true }, { text: 'No', isCorrect: false }] });
+    await api('post', '/adaptive', teacherToken, 201, {
+      sectionSubjectId: a.assignment.id, unitId: a.lesson.unitId, bankId: a.bank.id, targetIds: [base.id], mode: 'PRACTICE', limit: 1,
+      items: [{ id: followup.id, skillId: base.id, difficulty: 1 }],
+    });
+    await api('post', path + '/explain', studentToken, 200, { revision: done.coaching.revision, action: 'start', locale: 'en' });
+    const taught = await api('post', path + '/start', studentToken, 200, {});
+    assert.equal(taught.coaching.message.fallback, true);
+    assert.equal(taught.coaching.lessons[0].id, a.lesson.id);
+    await api('post', path + '/check', studentToken, 200, { revision: taught.coaching.revision });
+    const check = (await api('post', path + '/start', studentToken, 200, {})).coaching.check;
+    assert.equal(check.id, followup.id);
+    const answerCheck = () => api('post', path + '/check/answer', studentToken, 200,
+      { questionId: check.id, optionId: check.options.find(o => o.text === 'Yes').id });
+    await Promise.all([answerCheck(), answerCheck()]);
     const childView = await api('get', '/adaptive/children/' + a.student.sub + '?schoolId=' + a.school.id, parentToken, 200);
+    assert.equal(childView.activities[0].progress[0].supportHistory[0].independent, 1);
     assert.equal(childView.activities[0].progress[0].report[0].finding, 'insufficient');
     await api('get', '/adaptive/children/' + a.peer.sub + '?schoolId=' + a.school.id, parentToken, 404);
     for (const actor of [a.peer, b.student, a.outsider]) {

@@ -337,22 +337,40 @@ async function main() {
     await editor.getByLabel('Optional hint').fill('Use a number line');
     await editor.getByText('Approve questions and publish').click();
     await editor.locator('article').waitFor();
+    const extra = await browserJson(teacher.page, 'question-banks/' + id(701) + '/questions', {
+      text: 'Three plus three?', points: 1, type: 'MULTIPLE_CHOICE',
+      options: [{ text: 'Six', isCorrect: true }, { text: 'Seven', isCorrect: false }],
+    });
+    assert.equal(extra.status, 201);
+    const more = await browserJson(teacher.page, 'adaptive', {
+      sectionSubjectId: id(405), unitId: id(407), bankId: id(701), targetIds: [skill.body.id], mode: 'PRACTICE', limit: 1,
+      items: [{ id: extra.body.id, skillId: skill.body.id, difficulty: 1 }],
+    });
+    assert.equal(more.status, 201);
     const student = await signIn('student1@wasl.test', 390);
     await student.page.goto(base + '/student/path');
     const activity = student.page.locator('.adaptive-box');
-    await activity.getByText('Start', { exact: true }).click();
+    await activity.getByText('Start', { exact: true }).first().click();
     await activity.getByText('Show hint and record assistance').click();
     await activity.getByText('Use a number line').waitFor();
     await student.page.reload();
     await activity.getByText('Use a number line').waitFor();
     await activity.getByText('Four', { exact: true }).click();
     await activity.getByText(/1 correct with help/).waitFor();
+    await activity.getByText('Help me start', { exact: true }).click();
+    await activity.getByText(/Explanation unavailable/).waitFor();
+    await activity.getByText('Check my understanding', { exact: true }).click();
+    await activity.getByText('Three plus three?').waitFor();
+    await student.page.reload();
+    await activity.getByText('Six', { exact: true }).click();
+    await activity.getByText(/Correct on your own/).waitFor();
     await student.page.getByRole('button', { name: 'عربي', exact: true }).click();
     await activity.getByText(/أدلة غير كافية/).waitFor();
     assert(await activity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     const parent = await signIn('parent@wasl.test');
     await parent.page.goto(base + '/parent/path?child=' + id(112) + '&school=' + id(1));
     await parent.page.locator('.adaptive-box').getByText(/1 correct with help/).waitFor();
+    await parent.page.locator('.adaptive-box').getByText(/Correct on your own/).waitFor();
     await parent.page.locator('.adaptive-box a').first().click();
     await parent.page.waitForURL(url => url.pathname.endsWith('/lessons/' + id(408)));
     console.log('PASS adaptive publish, hint, resume, report, Arabic and parent lesson');

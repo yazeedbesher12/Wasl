@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { CoachingPanel } from './coaching';
 import { useEffect, useState } from 'react';
 import { adaptiveCopy, explain, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
 import { api } from '@/lib/connected/http';
@@ -71,6 +72,7 @@ export function Adaptive({ ar, child, school, lesson }: {
             {p.current.hint ? <p>{p.current.hint}</p> : p.current.canHelp && <button className="button"
               onClick={() => void act('adaptive/' + a.id + '/help', { questionId: p.current!.id })}>{t.hint}</button>}
           </div>}
+          <CoachingPanel progress={p} ar={ar} lesson={lesson} send={(route, body) => void act('adaptive/' + a.id + '/' + route, body)} />
           {p.stop && <p>{t[p.stop]}</p>}
           {p.report?.map(r => {
             const copy = explain(r, ar);

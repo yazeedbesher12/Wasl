@@ -13,6 +13,10 @@ export interface Pool {
 }
 export interface Attempt { id: string; skillId: string; optionId: string; helped: boolean; correct: boolean }
 export interface State {
+  // From completed diagnoses, used for explanation choice only.
+  diagnosticContext?: Record<string, number[]>;
+  teacherHint?: boolean;
+  coach?: import('./coaching.policy').CoachingRecord;
   prior: Record<string, number[]>; answers: Attempt[]; current: string | null; helped: boolean;
 }
 
@@ -33,11 +37,12 @@ export function summarize(pool: Pool, state: State, skillId: string) {
 // first opportunity. Missing or exhausted prerequisites never block the learner.
 export function select(pool: Pool, state: State, limit: number): string | null {
   if (state.answers.length >= limit) return null;
-  const used = new Set(state.answers.map(a => a.id));
+  const used = new Set([...state.answers, ...(state.coach?.checks ?? [])].map(a => a.id));
   const ready = new Set<string>();
   const choices = pool.skills.map((skill, order) => {
     const rows = state.answers.filter(a => a.skillId === skill.id);
-    const observations = [...(state.prior[skill.id] ?? []), ...rows.map(a => a.correct ? (a.helped ? 0.5 : 1) : 0)];
+    const practiceChecks = (state.coach?.checks ?? []).filter(a => a.skillId === skill.id);
+    const observations = [...(state.prior[skill.id] ?? []), ...[...rows, ...practiceChecks].map(a => a.correct ? (a.helped ? 0.5 : 1) : 0)];
     const enough = observations.length >= pool.rules.minimum;
     const score = enough ? observations.reduce((s, v) => s + v, 0) / observations.length : 0.5;
     const difficulty = !enough ? 2 : score >= pool.rules.mastery ? 3 : score < pool.rules.foundation ? 1 : 2;

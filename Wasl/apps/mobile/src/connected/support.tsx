@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { coachingCopy } from '@wasl/shared';
 import type { AiStatusDto, TutorAnswerDto } from '@wasl/shared';
 import type { AttendanceStatus, AttendanceSummaryDto, CatchUpPlanDto, ClassDto, ClassRef, DiscussionDetailDto, DiscussionDto, LearningPathDto, LessonProgressDto, Page, SkillMapDto, TimetableEntryDto } from '@wasl/shared';
 import { Button, Card, Field, Select, Txt, haptic, styles } from '../ui';
@@ -244,6 +245,7 @@ function Tutor() {
   const [usage, setUsage] = useState<{ used: number; limit: number }>();
   useEffect(() => { setMessages([]); setError(''); }, [classId]);
   if (!classes.data || !status.data) return <Loading error={classes.error ?? status.error} retry={() => { classes.retry(); status.retry(); }} />;
+  if (status.data.assistancePaused) return <Card><Txt>{coachingCopy(ar).locked}</Txt></Card>;
   if (!status.data.enabled) return <Empty icon="✨" title={ar ? 'المساعد الذكي غير مفعّل بعد' : 'The AI tutor is not on yet'} text={ar ? 'سيظهر هنا عندما تفعّله المدرسة.' : 'It appears here once your school switches it on.'} />;
   const quota = usage ?? status.data;
   const left = Math.max(0, quota.limit - quota.used);
