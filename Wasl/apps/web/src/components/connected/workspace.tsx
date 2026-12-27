@@ -4,10 +4,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChildDto, ClassDto, Page, ParentFileContext, ParentLearningDto, Role } from '@wasl/shared';
+import { formatSchoolDate } from '@wasl/shared';
 import { catalog, academics, roleNav, rowName, word, type Row } from '@/lib/connected/catalog';
 import { all, api, errorText } from '@/lib/connected/http';
+import { countSummary } from '@/lib/pagination';
 import { client, home, useApiSession } from './session';
 import { ApiRecordForm } from './record-form';
+import { WorkspaceHeader } from './header';
 import { AssessmentPanel, SubmissionPanel } from './workflows';
 import { LearnerSupport, LessonProgress, supportPages } from './support';
 import { Avatar, EducationArt, EducationBackground, NavigationIcon, QuickActions, RoleHero, SubjectStrip } from '../education';
@@ -449,6 +452,8 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
     }
     if (typeof raw === 'boolean') return raw ? (ar ? 'نعم' : 'Yes') : ar ? 'لا' : 'No';
     if (raw === null || raw === undefined || raw === '') return '—';
+    if (key === 'notifications' && (column === 'createdAt' || column === 'readAt'))
+      return <time dateTime={String(raw)}>{formatSchoolDate(s.locale, String(raw), true)}</time>;
     const sources: Record<string, string> = {
       userId: 'users',
       studentId: 'students',
@@ -893,13 +898,13 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           <div className="pagination">
             <button
               className="button secondary"
-              disabled={listPage <= 1 || loading}
+              disabled={!total || listPage <= 1 || loading}
               onClick={() => setListPage((p) => p - 1)}
             >
               {ar ? 'السابق' : 'Previous'}
             </button>
-            <span>
-              {listPage} · {total}
+            <span role="status">
+              {countSummary(s.locale, total, rows.length ? (listPage - 1) * 20 + 1 : 0, rows.length ? Math.min((listPage - 1) * 20 + rows.length, total) : 0)}
             </span>
             <button
               className="button secondary"
@@ -1075,93 +1080,16 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
       </aside>
       <main className="admin-main" id="workspace-main">
         <EducationBackground doodles={role === 'student' || role === 'parent'} />
-        <header className="topbar">
-          <div className="topbar-start">
-            <strong>{s.user?.fullName}</strong>
-          </div>
-          <div className="actions topbar-end">
-            {s.user?.activeRole && (
-              <label className="live-mobile-nav">
-                {ar ? 'انتقل إلى' : 'Navigate'}
-                <select
-                  aria-label={ar ? 'انتقل إلى' : 'Navigate'}
-                  value={
-                    roleNav[s.user.activeRole].includes(page)
-                      ? page
-                      : academics.includes(page)
-                        ? 'academics'
-                        : key === 'assessments' && role === 'student'
-                          ? 'tasks'
-                          : 'dashboard'
-                  }
-                  onChange={(e) => {
-                    if (safeLeave()) router.push(href(e.target.value));
-                  }}
-                >
-                  {roleNav[s.user.activeRole].map((p) => (
-                    <option key={p} value={p}>
-                      {word(p, ar)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <select
-              className="context-select"
-              aria-label={ar ? 'المدرسة والدور' : 'School and role'}
-              disabled={s.busy}
-              value={JSON.stringify({
-                schoolId: s.user?.activeSchoolId ?? null,
-                role: s.user?.activeRole,
-              })}
-              onChange={(e) => {
-                if (safeLeave()) {
-                  const v = JSON.parse(e.target.value) as { schoolId: string | null; role: Role };
-                  void s.switchContext(v.schoolId, v.role);
-                }
-              }}
-            >
-              {s.user?.memberships.map((m) => (
-                <option
-                  key={`${m.schoolId}:${m.role}`}
-                  value={JSON.stringify({ schoolId: m.schoolId, role: m.role })}
-                >
-                  {m.schoolName || (ar ? 'المنصة' : 'Platform')} · {word(m.role, ar)}
-                </option>
-              ))}
-            </select>
-            <div className="language-switch">
-              <button
-                aria-pressed={ar}
-                onClick={() => {
-                  if (safeLeave()) s.setLocale('ar');
-                }}
-              >
-                عربي
-              </button>
-              <button
-                aria-pressed={!ar}
-                onClick={() => {
-                  if (safeLeave()) s.setLocale('en');
-                }}
-              >
-                English
-              </button>
-            </div>
-            <button
-              className="button secondary signout-button"
-              disabled={s.busy}
-              onClick={() => {
-                if (safeLeave()) void s.logout();
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
-              </svg>
-              {ar ? 'خروج' : 'Sign out'}
-            </button>
-          </div>
-        </header>
+        <WorkspaceHeader user={s.user} locale={s.locale} busy={s.busy}
+          navigationValue={s.user?.activeRole && roleNav[s.user.activeRole].includes(page) ? page
+            : academics.includes(page) ? 'academics'
+            : key === 'assessments' && role === 'student' ? 'tasks' : 'dashboard'}
+          destinations={s.user?.activeRole ? roleNav[s.user.activeRole].map(value => ({ value, label: word(value, ar) })) : []}
+          onNavigate={value => { if (safeLeave()) router.push(href(value)); }}
+          onSwitch={(schoolId, nextRole) => { if (safeLeave()) void s.switchContext(schoolId, nextRole); }}
+          onLocale={locale => { if (safeLeave()) s.setLocale(locale); }}
+          onSignOut={() => { if (safeLeave()) void s.logout(); }}
+        />
         <div className="workspace-content">
           {page === 'dashboard' || page === 'children' ? (
             <header className="page-heading">

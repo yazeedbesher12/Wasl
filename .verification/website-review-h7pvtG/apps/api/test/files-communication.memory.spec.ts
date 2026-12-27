@@ -362,6 +362,49 @@ describe('Private files, announcements and notifications API', () => {
     expect((await call('student', 'get', '/notifications?read=unread')).body.total).toBe(0);
   });
 
+  it('opens an owned submission notification before and after reading without exposing another recipient', async () => {
+    const a = await exam(false);
+    const final = await call('student', 'post', `/assessments/${a.assessmentId}/submit`, { answers: [{ questionId: a.questionId, text: 'Synthetic notification receipt' }] });
+    expect(final.status).toBe(200);
+    const notification = (await notices('student', final.body.id))[0];
+    expect(notification.type).toBe('SUBMISSION_RECEIVED');
+    const unread = (await call('student', 'get', '/notifications/unread-count')).body.count;
+    const opened = await call('student', 'get', `/notifications/${notification.id}`);
+    expect(opened.status).toBe(200);
+    expect(opened.body).toEqual(notification);
+    expect(opened.body.readAt).toBeNull();
+    expect((await call('student', 'get', '/notifications/unread-count')).body.count).toBe(unread);
+    expect(opened.body.payload).not.toHaveProperty('score');
+    expect((await request(app.getHttpServer()).get(`/api/v1/notifications/${notification.id}`)).status).toBe(401);
+    for (const who of ['peerStudent', 'teacher', 'admin', 'parent', 'otherStudent'] as const) {
+      const denied = await call(who, 'get', `/notifications/${notification.id}`);
+      expect(denied.status).toBe(404);
+      expect(denied.body).toEqual((await call(who, 'get', `/notifications/${randomUUID()}`)).body);
+    }
+    const read = await call('student', 'patch', `/notifications/${notification.id}/read`);
+    expect(read.status).toBe(200);
+    expect(read.body.readAt).not.toBeNull();
+    expect((await call('student', 'get', `/notifications/${notification.id}`)).body).toEqual(read.body);
+    expect((await call('student', 'get', `/notifications/${notification.id}`)).body).toEqual(read.body);
+    expect((await call('student', 'patch', `/notifications/${notification.id}/read`)).body.readAt).toBe(read.body.readAt);
+    expect((await call('student', 'get', '/notifications/not-a-uuid')).status).toBe(400);
+    const address = app.getHttpServer().address();
+    const client = new WaslClient(`http://127.0.0.1:${address.port}/api/v1`, () => tokens.student.replace('Bearer ', ''));
+    expect(await client.notification(notification.id)).toEqual(read.body);
+  });
+
+  it('rechecks active school and revoked parent links when opening notification details', async () => {
+    const a = await announcement(); await call('teacher', 'post', `/announcements/${a}/publish`);
+    const notification = (await notices('parent', a))[0];
+    expect((await call('parent', 'get', `/notifications/${notification.id}`)).status).toBe(200);
+    const switched = await call('parent', 'post', '/auth/switch-school', { schoolId: id(2), role: 'PARENT' });
+    expect(switched.status).toBe(200);
+    expect((await request(app.getHttpServer()).get(`/api/v1/notifications/${notification.id}`).set('Authorization', bearer(switched.body.accessToken))).status).toBe(404);
+    await call('admin', 'patch', `/parent-links/${id(601)}`, { status: 'REJECTED' });
+    try { expect((await call('parent', 'get', `/notifications/${notification.id}`)).status).toBe(404); }
+    finally { await call('admin', 'patch', `/parent-links/${id(601)}`, { status: 'VERIFIED' }); }
+  });
+
   it('emits assessment, submission and released-result events atomically without disclosing grades', async () => {
     const a = await exam(false);
     expect((await notices('student', a.assessmentId)).map((n: { type: string }) => n.type)).toContain('ASSESSMENT_PUBLISHED');
@@ -396,11 +439,13 @@ describe('Private files, announcements and notifications API', () => {
 
   it('rechecks revoked parent links and withdrawn enrollment before returning historical alerts', async () => {
     const a = await announcement(); await call('teacher', 'post', `/announcements/${a}/publish`);
+    const studentNotice = (await notices('student', a))[0];
     await call('admin', 'patch', `/parent-links/${id(601)}`, { status: 'REJECTED' });
     expect((await call('parent', 'get', `/announcements/${a}`)).status).toBe(404); expect(await notices('parent', a)).toEqual([]);
     await call('admin', 'patch', `/parent-links/${id(601)}`, { status: 'VERIFIED' });
     await call('admin', 'patch', `/enrollments/${id(406)}`, { status: 'WITHDRAWN' });
     expect((await call('student', 'get', `/announcements/${a}`)).status).toBe(404); expect(await notices('student', a)).toEqual([]); expect(await notices('parent', a)).toEqual([]);
+    expect((await call('student', 'get', `/notifications/${studentNotice.id}`)).status).toBe(404);
     await call('admin', 'patch', `/enrollments/${id(406)}`, { status: 'ACTIVE' });
   });
 
@@ -417,6 +462,7 @@ describe('Private files, announcements and notifications API', () => {
     expect(document.paths['/api/v1/files'].post?.requestBody).toBeDefined();
     expect(document.paths['/api/v1/files/{id}/content'].get).toBeDefined();
     expect(document.components?.schemas?.NotificationResponse).toBeDefined();
+    expect(document.paths['/api/v1/notifications/{id}'].get).toBeDefined();
     const address = app.getHttpServer().address();
     const client = new WaslClient(`http://127.0.0.1:${address.port}/api/v1`, () => tokens.teacher.replace('Bearer ', ''));
     const l = await lesson(); const form = new FormData(); form.append('purpose', 'LESSON_RESOURCE'); form.append('lessonId', l); form.append('file', new Blob([TEST_PDF], { type: 'application/pdf' }), 'client.pdf');

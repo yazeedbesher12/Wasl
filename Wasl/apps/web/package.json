@@ -10,8 +10,12 @@
     "typecheck": "tsc --noEmit",
     "test:session": "node --test test/session-proxy.cjs",
     "test:attendance": "node --test test/attendance.cjs",
+    "test:attendance-card": "node --test test/attendance-card.cjs",
     "test:grades": "node --test test/grade-level.cjs",
     "test:receipt": "node --test test/submission-receipt.cjs",
+    "test:pagination": "node --test test/pagination.cjs",
+    "test:header": "node --test test/header.cjs",
+    "test:notifications": "node --test test/notification-view.cjs",
     "test:integration": "node test/api-flows.cjs",
     "test:demo": "node test/demo-review.cjs",
     "test:mobile": "node test/mobile-flows.cjs"

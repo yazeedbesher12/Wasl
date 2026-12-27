@@ -49,6 +49,7 @@ export class NotificationsController {
   constructor(private service: CommunicationService) {}
   @Get() @Respond(NotificationResponse, true) list(@CurrentUser() u: AuthUser, @Query() q: NotificationListDto) { return this.service.notifications(u, q); }
   @Get('unread-count') @Respond(CountResponse) count(@CurrentUser() u: AuthUser) { return this.service.unreadCount(u); }
+  @Get(':id') @Respond(NotificationResponse) get(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.service.notification(u, id); }
   @Patch(':id/read') @Respond(NotificationResponse) read(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.service.markRead(u, id); }
   @Post('read-all') @HttpCode(200) @Respond(CountResponse) all(@CurrentUser() u: AuthUser) { return this.service.markAllRead(u); }
 }

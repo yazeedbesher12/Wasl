@@ -110,6 +110,13 @@ export class CommunicationService {
     });
   }
   unreadCount(actor: AuthUser) { return this.school(actor, roles, async r => ({ count: (await this.visibleNotifications(r, actor)).filter(n => !n.readAt).length })); }
+  notification(actor: AuthUser, id: string): Promise<NotificationDto> {
+    return this.school(actor, roles, async r => {
+      const row = (await this.visibleNotifications(r, actor)).find(n => n.id === id);
+      if (!row) throw missing();
+      return notificationDto(row);
+    });
+  }
   markRead(actor: AuthUser, id: string) {
     return this.school(actor, roles, async r => { if (!(await this.visibleNotifications(r, actor)).some(n => n.id === id)) throw missing(); return notificationDto(await r.communication.markRead(id, actor.sub, new Date())); });
   }

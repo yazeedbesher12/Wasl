@@ -112,7 +112,7 @@ function Attendance({ ar, parent, child, school }: Props) {
       <ul className="sp-chips">{(Object.keys(STATUS) as AttendanceStatus[]).map(k => <li key={k} className={'sp-chip status-' + k.toLowerCase()}>
         <strong><CountUp value={s.counts[k]} /></strong>{STATUS[k][ar ? 0 : 1]}</li>)}</ul>
     </div>
-    {s.records.length ? <section className="panel"><h2 className="section-title">{ar ? 'السجلّ' : 'Record'}</h2>
+    {s.records.length ? <section className="panel sp-attendance-record"><h2 className="section-title">{ar ? 'السجلّ' : 'Record'}</h2>
       <ul className="sp-records">{s.records.map(r => <li key={r.id}>
         <time dateTime={r.date}>{formatSchoolDate(ar ? 'ar' : 'en', r.date)}</time>
         <span>{subject(r.class, ar)}</span>

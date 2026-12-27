@@ -328,3 +328,61 @@ body, html[lang="ar"] body { font-family: "Wasl Sans", "Wasl Arabic", "Segoe UI"
 .signout-button:hover svg { translate: 3px 0; }
 [dir="rtl"] .signout-button:hover svg { translate: -3px 0; }
 .connected-workspace .live-mobile-nav select { border-radius: 999px; }
+
+/* Floating workspace header: account actions stay beside the identity in both directions. */
+.connected-workspace .topbar.workspace-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 24px;
+  height: auto;
+  min-block-size: 96px;
+  padding: 18px 22px;
+  border: 1px solid rgba(255, 255, 255, .95);
+  border-radius: 28px;
+  background: linear-gradient(115deg, rgba(255,255,255,.96), rgba(247,249,255,.86));
+  box-shadow: 0 12px 36px rgba(16,38,77,.08), inset 0 1px 0 #fff;
+  top: 12px;
+}
+.connected-workspace .workspace-header .header-account { gap: 16px; flex-wrap: nowrap; }
+.workspace-header .header-identity { display: flex; align-items: center; gap: 10px; min-inline-size: 0; }
+.workspace-header .header-identity .gradient-avatar { inline-size: 38px; block-size: 38px; flex-shrink: 0; border-radius: 14px; }
+.workspace-header .header-identity-copy { min-inline-size: 0; }
+.connected-workspace .workspace-header .header-identity strong {
+  display: block; color: var(--navy); background: none; font-size: 15px; line-height: 1.6;
+  white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
+}
+.workspace-header .header-identity small { color: var(--muted); margin-block-start: 2px; line-height: 1.5; }
+.connected-workspace .workspace-header .signout-button {
+  flex-shrink: 0; min-block-size: 44px; padding-inline: 14px; border-color: #dce5f4;
+  background: #fff; color: #263f68; box-shadow: 0 2px 5px rgba(16,38,77,.04);
+}
+.connected-workspace .workspace-header .signout-button:hover { background: #edf3ff; border-color: #acc5f3; }
+.connected-workspace .workspace-header .header-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.workspace-header .header-context { min-inline-size: 0; gap: 5px; }
+.workspace-header .header-context > span, .workspace-header .header-navigation > span { color: var(--muted); font-size: 11px; font-weight: 600; padding-inline: 3px; }
+.connected-workspace .workspace-header .context-select {
+  inline-size: 100%; max-inline-size: none; max-width: none; min-block-size: 44px;
+  border-radius: 16px; border-color: #dce5f4; background-color: #f7f9ff; box-shadow: none;
+  appearance: none; text-overflow: ellipsis;
+}
+.connected-workspace .workspace-header .language-switch { padding: 3px; border: 1px solid #dce5f4; background: #fff; }
+.connected-workspace .workspace-header .language-switch button { min-block-size: 38px; padding-inline: 12px; }
+.connected-workspace .workspace-header .language-switch button[aria-pressed="true"] { background: #17365e; color: #fff; box-shadow: 0 2px 6px rgba(16,38,77,.15); }
+@media (max-width: 1100px) {
+  .connected-workspace .topbar.workspace-header { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 900px) {
+  .connected-workspace .topbar.workspace-header { position: relative; top: 0; }
+  .connected-workspace .workspace-header .header-navigation { display: grid; grid-column: 1 / -1; min-width: 0; gap: 5px; }
+  .connected-workspace .workspace-header .header-navigation select { max-width: none; min-block-size: 44px; }
+}
+@media (max-width: 600px) {
+  .connected-workspace .topbar.workspace-header { padding: 14px; border-radius: 24px; }
+  .connected-workspace .workspace-header .header-account { gap: 12px; }
+  .workspace-header .header-identity { gap: 8px; }
+  .workspace-header .header-identity .gradient-avatar { display: none; }
+  .connected-workspace .workspace-header .header-controls { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .connected-workspace .workspace-header .language-switch { justify-self: start; }
+  .connected-workspace .workspace-header .context-select { padding-inline: 38px 30px; }
+}

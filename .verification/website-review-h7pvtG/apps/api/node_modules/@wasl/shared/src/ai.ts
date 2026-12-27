@@ -9,7 +9,7 @@ export const AI_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type AiDifficulty = (typeof AI_DIFFICULTIES)[number];
 
 export interface AiUsageDto { used: number; limit: number }
-export interface AiStatusDto extends AiUsageDto { enabled: boolean }
+export interface AiStatusDto extends AiUsageDto { enabled: boolean; assistancePaused?: boolean }
 
 export interface TutorTurn { role: 'student' | 'tutor'; text: string }
 export interface TutorAsk {

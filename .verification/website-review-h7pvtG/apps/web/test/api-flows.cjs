@@ -322,6 +322,46 @@ async function main() {
     console.log('PASS independent new school, administrator assignment, account save, fresh sign-in and workspace visibility');
     return;
   }
+  if (process.argv.includes('--notification-detail-only')) {
+    const student = await signIn('student1@wasl.test');
+    const submitted = await browserJson(student.page, 'assessments/' + id(801) + '/submit', {
+      answers: [{ questionId: id(711), optionId: id(730) }],
+    });
+    assert.equal(submitted.status, 200);
+    const listed = await browserJson(student.page, 'notifications?limit=100');
+    const notice = listed.body.items.find(n => n.type === 'SUBMISSION_RECEIVED' && n.payload.entityId === submitted.body.id);
+    assert(notice);
+    const route = '/student/notifications/' + notice.id;
+    await student.page.goto(base + '/student/notifications');
+    await student.page.getByRole('link', { name: 'View', exact: true }).first().click();
+    await student.page.waitForURL(url => url.pathname === route);
+    const detail = student.page.locator('section.profile-panel');
+    await detail.getByRole('heading', { name: 'Submission received', exact: true }).waitFor();
+    assert.equal((await browserJson(student.page, 'notifications/' + notice.id)).body.readAt, null);
+    assert.equal(await detail.locator('time').count(), 1);
+    await detail.getByRole('button', { name: 'Mark read', exact: true }).click();
+    await detail.locator('time').nth(1).waitFor();
+    const read = await browserJson(student.page, 'notifications/' + notice.id);
+    assert(read.body.readAt);
+    await student.page.reload();
+    await detail.locator('time').nth(1).waitFor();
+    for (const language of ['ar', 'en']) {
+      await student.page.getByRole('button', { name: language === 'ar' ? 'عربي' : 'English', exact: true }).click();
+      await student.page.locator(`html[lang="${language}"]`).waitFor();
+      await detail.locator('time').nth(1).waitFor();
+      for (const time of await detail.locator('time').all()) {
+        assert.notEqual(await time.textContent(), await time.getAttribute('datetime'));
+      }
+    }
+    await student.page.goto(base + '/student/notifications');
+    await student.page.getByRole('link', { name: 'View', exact: true }).first().click();
+    await detail.locator('time').nth(1).waitFor();
+    assert.equal((await browserJson(student.page, 'notifications/' + notice.id)).body.readAt, read.body.readAt);
+    const teacher = await signIn('teacher1@wasl.test');
+    assert.equal((await browserJson(teacher.page, 'notifications/' + notice.id)).status, 404);
+    console.log('PASS notification View, explicit read/reopen/reload, localized dates and cross-user denial');
+    return;
+  }
   if (process.argv.includes('--support-only')) {
     const admin = await signIn('admin1@wasl.test');
     const teacher = await signIn('teacher1@wasl.test');

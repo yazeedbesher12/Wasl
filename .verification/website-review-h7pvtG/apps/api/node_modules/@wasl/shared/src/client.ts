@@ -143,6 +143,7 @@ export class WaslClient {
   publishAnnouncement(id: string) { return this.request<AnnouncementDto>('/announcements/' + encodeURIComponent(id) + '/publish', { method: 'POST' }); }
   archiveAnnouncement(id: string) { return this.request<AnnouncementDto>('/announcements/' + encodeURIComponent(id) + '/archive', { method: 'POST' }); }
   notifications(query?: NotificationQuery) { return this.request<Page<NotificationDto>>('/notifications' + this.query(query)); }
+  notification(id: string) { return this.request<NotificationDto>('/notifications/' + encodeURIComponent(id)); }
   unreadNotificationCount() { return this.request<{ count: number }>('/notifications/unread-count'); }
   readNotification(id: string) { return this.request<NotificationDto>('/notifications/' + encodeURIComponent(id) + '/read', { method: 'PATCH' }); }
   readAllNotifications() { return this.request<{ count: number }>('/notifications/read-all', { method: 'POST' }); }

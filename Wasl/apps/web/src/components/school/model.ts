@@ -1,5 +1,5 @@
 
-import { commonMessages, formatSchoolNumber, GRADE_LEVEL_VALIDATION_MESSAGE, type Locale, type Page } from '@wasl/shared';
+import { commonMessages, GRADE_LEVEL_VALIDATION_MESSAGE, type Locale, type Page } from '@wasl/shared';
 import { catalog, word, type Field, type Row } from '@/lib/connected/catalog';
 import { all, api } from '@/lib/connected/http';
 
@@ -112,15 +112,7 @@ const copy: Record<string, readonly [string, string]> = {
 export function translate(locale: Locale, key: string) {
   return copy[key]?.[locale === 'ar' ? 1 : 0] ?? word(key, locale === 'ar');
 }
-export function countSummary(locale: Locale, total: number, first: number, last: number) {
-  const number = (n: number) => formatSchoolNumber(locale, n);
-  if (locale === 'en') return total ? `${number(first)}–${number(last)} of ${number(total)} ${total === 1 ? 'result' : 'results'}` : 'No results';
-  if (!total) return 'لا نتائج';
-  if (total === 1) return 'نتيجة واحدة';
-  if (total === 2 && first === 1 && last === 2) return 'نتيجتان';
-  const unit = total >= 3 && total <= 10 ? 'نتائج' : 'نتيجة';
-  return `عرض ${number(first)}–${number(last)} من ${number(total)} ${unit}`;
-}
+export { countSummary } from '@/lib/pagination';
 
 export const relationships: Record<string, string> = {
   userId: 'users', studentId: 'students', parentId: 'parents', teacherId: 'teachers',

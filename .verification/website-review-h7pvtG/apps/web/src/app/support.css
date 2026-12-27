@@ -59,6 +59,16 @@
 .sp-records li { display: grid; grid-template-columns: 110px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .sp-records li:last-child { border-bottom: 0; }
 .sp-records small { grid-column: 1 / -1; }
+.sp-attendance-record { padding-block: clamp(18px, 3vw, 24px); padding-inline: clamp(18px, 3vw, 24px); margin: 0; }
+.sp-attendance-record > .section-title { margin: 0 0 12px; overflow-wrap: anywhere; }
+.sp-attendance-record .sp-records { padding: 0; }
+.sp-attendance-record .sp-records li { grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px 14px; padding-block: 14px; }
+.sp-attendance-record .sp-records li > * { min-inline-size: 0; overflow-wrap: anywhere; }
+.sp-attendance-record .sp-chip { max-inline-size: 100%; white-space: normal; }
+@media (max-width: 640px) {
+  .sp-attendance-record .sp-records li { grid-template-columns: minmax(0, 1fr) auto; }
+  .sp-attendance-record .sp-records time { grid-column: 1 / -1; }
+}
 
 /* ---------- Skills ---------- */
 .sp-level-summary .sp-chip { font-weight: 600; }

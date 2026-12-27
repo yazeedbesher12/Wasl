@@ -1,5 +1,7 @@
 # Adaptive diagnosis and practice
 
+See [Adaptive explanations](adaptive-explanations.md) for post-diagnostic remediation, practice help and follow-up checks.
+
 ## Getting started
 
 Apply the additive Prisma migration 202612270001_adaptive and regenerate the Prisma client. In Prisma mode set WASL_ADAPTIVE_KEY to a new 32-byte random secret encoded as 64 hex digits on every API instance. Use a separate secret from auth and proof keys. Keep a secure backup. Changing or losing this secret makes existing pools unreadable. Pool operations requiring encryption fail closed without the key. Memory mode can use a random process-local key. No backfill, official assessment changes or automatic assignment of existing questions are required.

@@ -143,6 +143,7 @@ announcement removes related entries from lists and unread counts.
 | --- | --- | --- |
 | GET | `/notifications` | Current user's current-school notifications; page/limit/search/sort/order and read=all/read/unread |
 | GET | `/notifications/unread-count` | Count of currently visible unread notifications |
+| GET | `/notifications/:id` | Own currently visible notification in the active school, whether read or unread; opening does not mark it read |
 | PATCH | `/notifications/:id/read` | Mark own visible item read, preserving the first read timestamp |
 | POST | `/notifications/read-all` | Mark all own currently visible unread items read |
 
