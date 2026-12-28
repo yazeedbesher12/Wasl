@@ -200,6 +200,8 @@ export class AdaptiveService {
         state.helped = true;
       } else {
         if (!q.options.some(o => o.id === optionId)) throw new BadRequestException('Select one of the current options');
+        // Pin legacy checks before appending a newer observation.
+        for (const check of state.coach?.checks ?? []) check.afterAnswers ??= state.answers.length;
         state.answers.push({ id: q.id, skillId: q.skillId, correct: q.key === optionId, optionId, helped: state.helped });
         if (state.coach) { delete state.coach.last; state.coach.requests = 0; }
         state.teacherHint = false;

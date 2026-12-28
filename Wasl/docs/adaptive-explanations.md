@@ -21,6 +21,10 @@ The pure policy in apps/api/src/foundation/coaching.policy.ts uses existing adap
 
 ## API and persistence
 
+Each new check stores the number of regular answers already submitted. This lets the policy replay both kinds of attempts in order. An independent check resets the suggested help only while it is the latest observation for that skill. Older checks without an ordering marker retain their original position after the existing answers. The next regular submission saves that position before adding the new answer.
+
+When selecting a fresh check, the server also compares prompts against the learner's earlier diagnostic sessions in the same class. A duplicate with a different question ID is excluded. Other diagnostic publications never supply check questions.
+
 The existing GET /adaptive and verified child endpoint return the role-safe projections in packages/shared/src/coaching.ts. Student commands are relative to /api/v1/adaptive/{poolId}.
 
 | POST | Body | Result |

@@ -64,16 +64,27 @@ export class CoachingService {
   private async fresh({ r, row, session, pool }: Context, skillId: string) {
     const used = new Set<string>();
     const seenText = new Set<string>();
+    const visited = new Set<string>();
     const others = (await r.support.list('adaptivePools')).filter(p => p.sectionSubjectId === row.sectionSubjectId &&
-      p.id !== row.id && p.mode === 'PRACTICE').sort((a, b) => a.id.localeCompare(b.id));
+      p.id !== row.id).sort((a, b) => a.id.localeCompare(b.id));
     for (const other of await r.support.list('adaptiveSessions')) {
       if (other.studentId !== session.studentId || other.sectionSubjectId !== row.sectionSubjectId) continue;
+      visited.add(other.poolId);
       const run: State = JSON.parse(other.state);
       if (run.current) used.add(run.current);
       if (run.coach?.pending) used.add(run.coach.pending.id);
       for (const item of [...run.answers, ...(run.coach?.checks ?? [])]) used.add(item.id);
     }
-    const choices = [{ row, pool }, ...others.map(p => ({ row: p, pool: this.snapshots.open(p) }))];
+    // Prior diagnostics can exclude a seen prompt but cannot supply a new check.
+    const choices = [{ row, pool }];
+    for (const other of others) {
+      if (other.mode === 'PRACTICE') choices.push({ row: other, pool: this.snapshots.open(other) });
+      else if (visited.has(other.id)) {
+        for (const question of this.snapshots.open(other).items) {
+          if (used.has(question.id)) seenText.add(normalize(question.text));
+        }
+      }
+    }
     for (const choice of choices) for (const q of choice.pool.items) if (used.has(q.id)) seenText.add(normalize(q.text));
     for (const choice of choices) {
       const item = choice.pool.items.filter(q => q.skillId === skillId && !used.has(q.id) && !seenText.has(normalize(q.text)))
@@ -174,7 +185,8 @@ export class CoachingService {
       if (!record?.pending || record.pending.id !== questionId) throw stale();
       const q = await this.pendingItem(context);
       if (!q.options.some(o => o.id === optionId)) throw new BadRequestException('Choose an option on the current check');
-      record.checks.push({ id: q.id, skillId: q.skillId, optionId, helped: record.pending.helped, correct: q.key === optionId });
+      record.checks.push({ id: q.id, skillId: q.skillId, optionId, helped: record.pending.helped,
+        correct: q.key === optionId, afterAnswers: state.answers.length });
       record.requests = 0;
       delete record.pending;
       delete record.last;

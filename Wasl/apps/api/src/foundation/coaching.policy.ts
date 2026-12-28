@@ -7,7 +7,7 @@ import { visibleClasses } from './support.context';
 
 export interface CoachingRecord {
   events: { skillId: string; level: SupportLevel; fallback?: boolean; exampleHash?: string }[];
-  checks: Attempt[];
+  checks: (Attempt & { afterAnswers?: number })[];
   requests: number;
   pending?: { poolId: string; id: string; skillId: string; helped: boolean };
   last?: { skillId: string; level: SupportLevel; text?: string; locale: 'ar' | 'en'; sources: string; lessonIds: string[] };
@@ -49,17 +49,29 @@ export function supportHistory(pool: Pool, state: State): SupportSummary[] {
 export function supportPlan(pool: Pool, state: State, action: SupportAction = 'recommended') {
   const record = state.coach;
   const history = supportHistory(pool, state);
+  // Old sessions have no interleaving marker. Keep their original ordering.
+  const timeline: Attempt[] = [];
+  const followups = record?.checks ?? [];
+  let cursor = 0;
+  for (const check of followups) {
+    const boundary = check.afterAnswers ?? state.answers.length;
+    timeline.push(...state.answers.slice(cursor, boundary), check);
+    cursor = boundary;
+  }
+  timeline.push(...state.answers.slice(cursor));
   const stats = pool.skills.map(skill => {
-    const attempts = state.answers.filter(a => a.skillId === skill.id);
-    const checks = (record?.checks ?? []).filter(a => a.skillId === skill.id);
+    const attempts = timeline.filter(a => a.skillId === skill.id);
+    const checks = followups.filter(a => a.skillId === skill.id);
     const prior = [...(state.prior[skill.id] ?? []), ...(state.diagnosticContext?.[skill.id] ?? [])];
-    const local = [...attempts, ...checks].map(a => a.correct ? a.helped ? 0.5 : 1 : 0);
+    const local = attempts.map(a => a.correct ? a.helped ? 0.5 : 1 : 0);
     // Prior rows have no chronological ordering. Once enough local evidence
     // exists, prefer the most recent observations in this run.
     const recent = local.length >= pool.rules.minimum ? local.slice(-pool.rules.minimum) : [...prior, ...local];
     const misses = recent.filter(x => x < 1).length;
     const gap = misses >= 2 && recent.reduce((sum, v) => sum + v, 0) / recent.length < pool.rules.mastery;
-    return { skill, gap, misses, checks, summary: history.find(h => h.skill.id === skill.id) };
+    const summary = history.find(h => h.skill.id === skill.id);
+    const justSucceeded = summary?.last === 'independent' && attempts.at(-1) === checks.at(-1);
+    return { skill, gap, misses, checks, summary, justSucceeded };
   });
   const current = pool.items.find(q => q.id === state.current);
   const target = stats.find(s => s.skill.id === (record?.pending?.skillId ?? current?.skillId)) ??
@@ -67,13 +79,13 @@ export function supportPlan(pool: Pool, state: State, action: SupportAction = 'r
   if (!target) return;
   const ancestors = new Set(target.skill.prerequisiteIds);
   for (const id of ancestors) stats.find(s => s.skill.id === id)?.skill.prerequisiteIds.forEach(p => ancestors.add(p));
-  const gap = stats.find(s => ancestors.has(s.skill.id) && s.gap && s.summary?.last !== 'independent');
+  const gap = stats.find(s => ancestors.has(s.skill.id) && s.gap && !s.justSucceeded);
   const focus = record?.pending ? target : gap ?? target;
   const skill = focus.skill;
   const used = (record?.events ?? []).filter(e => e.skillId === skill.id).map(e => e.level);
   const previous = used.at(-1);
   const failedChecks = focus.checks.filter(a => !a.correct).length;
-  const depth = focus.summary?.last === 'independent' && !record?.last ? 0 :
+  const depth = focus.justSucceeded && !record?.last ? 0 :
     Math.min(3, Math.max(focus.misses, previous ? levels.indexOf(previous) + 1 : 0,
     failedChecks ? 3 : 0, gap ? 3 : 0, state.helped ? 1 : 0));
   const requested: Record<SupportAction, SupportLevel> = {

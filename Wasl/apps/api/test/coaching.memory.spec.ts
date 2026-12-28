@@ -161,6 +161,42 @@ describe('Adaptive explanations and follow-up practice', () => {
     expect(fallback.answered).toBe(0);
   });
 
+  it('responds to later practice misses after an earlier independent check', async () => {
+    const { path } = await publish('PRACTICE', 4);
+    await resume(path);
+    await explain(path, 'start');
+    const fresh = await check(path);
+    await call('student', path + '/check/answer', choose(fresh, true)).expect(200);
+    let p = await resume(path);
+    expect(p.coaching.recommended).toBe('guide');
+    for (let i = 0; i < 3; i++) {
+      p = (await call('student', path + '/answer', choose(p.current, false)).expect(200)).body;
+    }
+    expect(p.coaching.recommended).toBe('foundation');
+    expect(p.supportHistory[0].independent).toBe(1);
+  });
+
+  it('does not offer a copied diagnostic prompt as a fresh check in another publication', async () => {
+    const diagnostic = await publish('DIAGNOSTIC', 1);
+    const original = (await resume(diagnostic.path)).current;
+    await call('student', diagnostic.path + '/answer', choose(original, false)).expect(200);
+    const items = [];
+    for (const difficulty of [2, 1]) {
+      const question = (await call('teacher', 'question-banks/' + id(701) + '/questions', {
+        type: 'MULTIPLE_CHOICE', points: 1, text: difficulty === 2 ? 'Try an independent sum' : original.text,
+        options: [{ text: 'First', isCorrect: true }, { text: 'Second', isCorrect: false }],
+      }).expect(201)).body;
+      items.push({ id: question.id, skillId: diagnostic.base, difficulty });
+    }
+    const pool = (await call('teacher', 'adaptive', { mode: 'PRACTICE', limit: 1, targetIds: [diagnostic.base],
+      items, sectionSubjectId: id(405), bankId: id(701), unitId: id(407) }).expect(201)).body;
+    const path = 'adaptive/' + pool.id;
+    expect((await resume(path)).current.text).toBe('Try an independent sum');
+    const taught = await explain(path);
+    expect(taught.coaching.noFresh).toBe(true);
+    await call('student', path + '/check', { revision: taught.coaching.revision }).expect(409);
+  });
+
   it('suppresses cached help and rejects every assistance path during an open exam without calling AI', async () => {
     const { path } = await publish('PRACTICE', 2);
     const p = await explain(path);
