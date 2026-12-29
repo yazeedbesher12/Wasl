@@ -19,6 +19,7 @@ export function prismaSupport(tx: Prisma.TransactionClient, schoolId: string): S
     timetable: tx.timetableSlot, discussions: tx.discussion, posts: tx.discussionPost, devices: tx.device,
     attendance: tx.attendanceRecord, progress: tx.lessonViewProgress, skills: tx.skill, evidence: tx.skillEvidence,
     rules: tx.pathRule, plans: tx.catchUpPlan, items: tx.catchUpItem, alerts: tx.supportAlert, interventions: tx.interventionPlan,
+    videoPublications: tx.videoPublication, videoAttempts: tx.videoAttempt,
     groupAssignments: tx.supportGroupAssignment, reviewStates: tx.spacedReviewState, misconceptionReviews: tx.misconceptionReview, aiRequests: tx.aiRequest, adaptivePools: tx.adaptivePool, adaptiveSessions: tx.adaptiveSession,
   };
   const table = <K extends SupportKind>(kind: K) => delegates[kind] as unknown as Delegate<SupportMap[K]>;

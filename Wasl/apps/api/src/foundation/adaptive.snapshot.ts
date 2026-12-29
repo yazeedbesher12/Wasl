@@ -17,20 +17,32 @@ export class Snapshots {
     if (!this.key) throw new ServiceUnavailableException('Adaptive pool storage requires WASL_ADAPTIVE_KEY');
     return this.key;
   }
-  private context(row: Pick<AdaptivePool, 'id' | 'schoolId' | 'sectionSubjectId'>) {
-    return Buffer.from(['adaptive-v1', row.schoolId, row.sectionSubjectId, row.id].join('/'));
+  private context(row: Pick<AdaptivePool, 'id' | 'schoolId' | 'sectionSubjectId'>, purpose: 'adaptive-v1' | 'interactive-video-v1') {
+    return Buffer.from([purpose, row.schoolId, row.sectionSubjectId, row.id].join('/'));
   }
   seal(row: Omit<AdaptivePool, 'snapshot'>, pool: Pool) {
+    return this.sealJson(this.context(row, 'adaptive-v1'), pool);
+  }
+  sealVideo(row: Pick<AdaptivePool, 'id' | 'schoolId' | 'sectionSubjectId'>, setup: import('@wasl/shared').VideoSetup) {
+    return this.sealJson(this.context(row, 'interactive-video-v1'), setup);
+  }
+  private sealJson(context: Buffer, payload: unknown) {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.requireKey(), iv);
-    cipher.setAAD(this.context(row));
-    const data = Buffer.concat([cipher.update(JSON.stringify(pool)), cipher.final()]);
+    cipher.setAAD(context);
+    const data = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
   }
   open(row: AdaptivePool): Pool {
-    const bytes = Buffer.from(row.snapshot, 'base64');
+    return this.openJson(this.context(row, 'adaptive-v1'), row.snapshot);
+  }
+  openVideo(row: import('./entities').VideoPublication): import('@wasl/shared').VideoSetup {
+    return this.openJson(this.context(row, 'interactive-video-v1'), row.sealedSetup);
+  }
+  private openJson(context: Buffer, snapshot: string) {
+    const bytes = Buffer.from(snapshot, 'base64');
     const decipher = createDecipheriv('aes-256-gcm', this.requireKey(), bytes.subarray(0, 12));
-    decipher.setAAD(this.context(row));
+    decipher.setAAD(context);
     decipher.setAuthTag(bytes.subarray(12, 28));
     return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString('utf8'));
   }

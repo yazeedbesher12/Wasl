@@ -16,6 +16,7 @@ import { canEdit } from './editor';
 import { asClass,classContext,classLabel,definition,destination,display,editorTitle,pageSize,path,related,subjectName,type Area,type Refs } from './model';
 import { ConfirmAction,createPath,DownloadAction,TeacherHeader,TeacherStatus,TeacherValue } from './records';
 import { useTeacherCopy } from './shell';
+import { InteractiveVideo } from '../support/interactive-video';
 
 function classFor(area:Area,row:Row,refs:Refs):ClassDto | undefined {
   const lesson = area === 'resources' ? related(refs,'lessons',row.lessonId) : area === 'lessons' ? row : undefined;
@@ -69,6 +70,9 @@ export function ContentDetails({area,id,back}:{area:Area;id:string;back:string})
             </ActionGroup>}
           </div>
         </Surface>
+        {area === 'lessons' && <Surface><div className="ds-surface-body adaptive-box">
+          <InteractiveVideo key={id} lessonId={id} ar={locale === 'ar'} teacher readOnly={archived} />
+        </div></Surface>}
         <ContentRelations area={area} row={record} origin={destination(area,id,back)} archived={archived} ownerId={user!.id} />
       </div>}
   </>;

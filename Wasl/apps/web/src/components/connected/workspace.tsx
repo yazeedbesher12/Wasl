@@ -1,4 +1,5 @@
 'use client';
+import { InteractiveVideo } from '../support/interactive-video';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -684,6 +685,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
             ))}
           </dl>
           {typeof record.body === 'string' && <p className="long-content">{record.body}</p>}
+          {key === 'lessons' && id && role === 'student' && <InteractiveVideo key={id} lessonId={id} ar={ar} />}
           {key === 'lessons' && role === 'student' && id && <LessonProgress lessonId={id} />}
           {record.type === 'FILE' && typeof record.storageKey === 'string' && (
             <button

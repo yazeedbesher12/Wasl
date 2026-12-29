@@ -945,3 +945,30 @@ model SupportGroupAssignment {
   @@index([schoolId, studentId], map: "support_group_assignment_student_idx")
   @@map("support_group_assignments")
 }
+
+model VideoPublication {
+  id               String   @id @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  lessonId         String   @map("lesson_id") @db.Uuid
+  sealedSetup      String   @map("sealed_setup")
+  createdAt        DateTime @map("created_at")
+  createdBy        String   @map("created_by") @db.Uuid
+
+  @@unique([schoolId, sectionSubjectId, id])
+  @@index([schoolId, lessonId, createdAt])
+  @@map("video_publications")
+}
+
+model VideoAttempt {
+  id               String @id @db.Uuid
+  schoolId         String @map("school_id") @db.Uuid
+  sectionSubjectId String @map("section_subject_id") @db.Uuid
+  videoId          String @map("video_id") @db.Uuid
+  studentId        String @map("student_id") @db.Uuid
+  state            String
+
+  @@unique([videoId, studentId])
+  @@index([schoolId, studentId])
+  @@map("video_attempts")
+}

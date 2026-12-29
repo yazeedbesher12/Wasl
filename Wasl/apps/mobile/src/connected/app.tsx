@@ -21,6 +21,7 @@ import { ConnectedProvider, confirmAction, useConnected } from './context';
 import { RecordForm } from './form';
 import { AssessmentView, SubmissionView } from './workflows';
 import { download } from './files';
+import { NativeInteractiveVideo } from './interactive-video';
 import { NativeAdaptive } from './adaptive';
 import { NativeLessonProgress, NativeSupport, supportPages } from './support';
 
@@ -308,6 +309,7 @@ function Content() {
           </Txt>
         ))}
         {typeof record.body === 'string' && <Txt>{record.body}</Txt>}
+        {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeInteractiveVideo key={record.id} lessonId={record.id} />}
         {key === 'lessons' && role === 'STUDENT' && <NativeLessonProgress lessonId={record.id} />}
         {record.type === 'FILE' && typeof record.storageKey === 'string' && (
           <Button
