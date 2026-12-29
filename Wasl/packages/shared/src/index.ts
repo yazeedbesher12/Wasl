@@ -54,6 +54,7 @@ export * from './foundation';
 export * from './assessment';
 export * from './communication';
 export * from './support';
+export * from './support-groups';
 export * from './localization';
 export * from './ai';
 export * from './adaptive';

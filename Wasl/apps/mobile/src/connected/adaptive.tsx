@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { adaptiveCopy, explain, misconceptionForm, misconceptionCopy, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
 import { Button, Card, Field, Select, Txt } from '../ui';
 import { NativeMisconceptions } from './misconceptions';
+import { NativeAssignedSupport, NativeSupportGroups } from './groups';
 import { NativeSpacedReview } from './review';
 import { NativeCoaching } from './coaching';
 import { useConnected } from './context';
@@ -41,6 +42,8 @@ export function NativeAdaptive() {
     : <Field key={f.label} label={f.label} value={f.value} keyboardType={f.numeric ? 'number-pad' : 'default'}
         maxLength={f.numeric ? 2 : 300} onChangeText={v => setDraft(f.change(v))} />;
   return <>
+    {role === 'TEACHER' && home?.catalog && <NativeSupportGroups catalog={home.catalog} />}
+    {role === 'STUDENT' && <NativeAssignedSupport />}
     <NativeSpacedReview />
     <Card>
       <Txt title>{t.title}</Txt><Txt muted>{t.info}</Txt>

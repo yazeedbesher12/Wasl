@@ -71,5 +71,8 @@ export interface InterventionPlan { id: string; schoolId: string; alertId: strin
 export type AiRequestKind = 'TUTOR' | 'QUESTIONS' | 'SUMMARY' | 'RUBRIC';
 export interface AiRequest { id: string; schoolId: string; userId: string; kind: AiRequestKind; inputTokens: number; outputTokens: number; createdAt: Date }
 export interface ReviewState { id: string; schoolId: string; sectionSubjectId: string; studentId: string; state: string }
-export interface SupportMap { reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export interface SupportGroupAssignmentRow {
+  id: string; schoolId: string; sectionSubjectId: string; skillId: string; lessonId: string; studentId: string; createdBy: string; createdAt: Date;
+}
+export interface SupportMap { groupAssignments: SupportGroupAssignmentRow; reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -322,6 +322,26 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     for (const who of [a.peer, b.student, a.outsider]) await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.spacedReviewState.findMany(), []));
     await as(tenant, a.teacher, 'content-write', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
     await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
+    const groupsPath = '/support-groups/' + a.assignment.id;
+    const suggestions = await api('get', groupsPath, teacherToken, 200);
+    assert.equal(suggestions.suggestions.length, 1);
+    const group = suggestions.suggestions[0];
+    assert.equal(group.skill.id, next.id);
+    assert.deepEqual(group.students.map(s => [s.student.id, s.score]), [[a.student.sub, 25]]);
+    assert.deepEqual(await api('get', '/support-groups/mine', studentToken, 200), []);
+    const selection = { skillId: next.id, lessonId: a.lesson.id, studentIds: [a.student.sub] };
+    await api('post', groupsPath + '/assign', (await login(a.outsider.email)).accessToken, 404, selection);
+    await api('post', groupsPath + '/assign', teacherToken, 400, { ...selection, studentIds: [a.student.sub, b.student.sub] });
+    await api('post', groupsPath + '/assign', teacherToken, 201, selection);
+    await api('post', groupsPath + '/assign', teacherToken, 201, selection);
+    const assigned = await api('get', '/support-groups/mine', studentToken, 200);
+    assert.deepEqual(assigned.map(row => [row.skill.id, row.lesson.id]), [[next.id, a.lesson.id]]);
+    await api('get', '/support-groups/mine', parentToken, 403);
+    assert.deepEqual(await api('get', '/support-groups/mine', (await login(a.peer.email)).accessToken, 200), []);
+    for (const who of [a.peer, b.student, a.outsider, a.parent]) {
+      await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.supportGroupAssignment.findMany(), []));
+    }
+
     const map = await skills.mySkillMap(a.student);
     const scores = Object.fromEntries(map.subjects[0].skills.map(s => [s.skill.id, s.score]));
     assert.deepEqual(scores, { [base.id]: 100, [next.id]: 25 });

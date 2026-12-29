@@ -930,3 +930,18 @@ model SpacedReviewState {
   @@index([schoolId, studentId])
   @@map("spaced_review_states")
 }
+
+model SupportGroupAssignment {
+  id               String   @id @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  skillId          String   @map("skill_id") @db.Uuid
+  lessonId         String   @map("lesson_id") @db.Uuid
+  studentId        String   @map("student_id") @db.Uuid
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @map("created_at")
+
+  @@unique([sectionSubjectId, skillId, lessonId, studentId], map: "support_group_assignment_target_key")
+  @@index([schoolId, studentId], map: "support_group_assignment_student_idx")
+  @@map("support_group_assignments")
+}

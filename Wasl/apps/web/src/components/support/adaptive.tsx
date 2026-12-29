@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { AssignedSupport, SupportGroups } from './groups';
 import { SpacedReview } from './review';
 import { MisconceptionPanel } from './misconceptions';
 import { CoachingPanel } from './coaching';
@@ -46,6 +47,7 @@ export function Adaptive({ ar, child, school, lesson }: {
           onChange={e => setDraft(f.change(e.target.value))} />}
   </label>;
   return <section className={'panel ' + 'adaptive-box'} aria-busy={busy} aria-label={t.title}>
+    {home?.catalog ? <SupportGroups ar={ar} catalog={home.catalog} /> : home && !child && lesson && <AssignedSupport ar={ar} lesson={lesson} />}
     <SpacedReview ar={ar} child={child} school={school} teacher={!home || !!home.catalog} lesson={lesson} />
     <h2 className="section-title">{t.title}</h2><p>{t.info}</p>
     {busy && <p role="status">{t.working}</p>}

@@ -1,3 +1,5 @@
+import { SupportGroupsController } from './support-groups.controller';
+import { SupportGroupsService } from './support-groups.service';
 import { ParentLearningController } from './parent-learning.controller';
 import { ParentLearningService } from './parent-learning.service';
 import { AnnouncementsController, NotificationsController } from './communication.controllers';
@@ -25,7 +27,7 @@ import { QuestionBanksController, QuestionsController, ResourcesController, Stud
 import { LearningService } from './learning.service';
 @Module({
   imports: [AiModule],
-  controllers: [ReviewController, AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
-  providers: [ReviewService, MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
+  controllers: [SupportGroupsController, ReviewController, AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
+  providers: [SupportGroupsService, ReviewService, MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
 })
 export class FoundationModule {}
