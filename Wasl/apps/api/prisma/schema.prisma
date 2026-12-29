@@ -897,7 +897,24 @@ model AdaptiveSession {
   studentId        String @map("student_id") @db.Uuid
   state            String
 
+  @@unique([schoolId, sectionSubjectId, id])
   @@unique([poolId, studentId])
   @@index([schoolId, studentId])
   @@map("adaptive_sessions")
+}
+
+model MisconceptionReview {
+  id               String   @id @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  sessionId        String   @map("session_id") @db.Uuid
+  patternId        String   @map("pattern_id")
+  decision         String
+  replacementId    String?  @map("replacement_id")
+  note             String
+  reviewedBy       String   @map("reviewed_by") @db.Uuid
+  createdAt        DateTime @map("created_at") @db.Timestamptz(3)
+
+  @@index([schoolId, sessionId, createdAt])
+  @@map("misconception_reviews")
 }

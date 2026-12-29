@@ -10,6 +10,9 @@ import { activeStudents } from './communication.policy';
 import { adaptiveRules, select, summarize, type Pool, type State } from './adaptive.engine';
 import { CoachingService } from './coaching.service';
 import { allowAssistance } from './coaching.policy';
+import { MisconceptionService } from './misconception.service';
+import { tagAttempt } from './misconception.policy';
+import { loadMisconceptionReviews, serializeAdaptiveState } from './misconception.reviews';
 import { Snapshots } from './adaptive.snapshot';
 
 async function subjectSkills(r: Repositories, subjectId: string): Promise<AdaptiveSkill[]> {
@@ -23,7 +26,7 @@ async function subjectSkills(r: Repositories, subjectId: string): Promise<Adapti
 export class AdaptiveService {
 
   private readonly rules: ReturnType<typeof adaptiveRules>;
-  constructor(private ctx: SupportContext, config: ConfigService, private snapshots: Snapshots, private coaching: CoachingService) {
+  constructor(private ctx: SupportContext, config: ConfigService, private snapshots: Snapshots, private coaching: CoachingService, private misconceptions: MisconceptionService) {
     const setting = (name: string) => config.get(name) === undefined ? undefined : Number(config.get(name));
     this.rules = adaptiveRules(setting('WASL_ADAPTIVE_MINIMUM'), setting('WASL_ADAPTIVE_MASTERY'), setting('WASL_ADAPTIVE_FOUNDATION'));
   }
@@ -64,12 +67,26 @@ export class AdaptiveService {
         if (!q || !visited.has(item.skillId) || (q.skillIds.length && !q.skillIds.includes(item.skillId)))
           throw new BadRequestException('Approve a matching skill for every question');
         const options = q.options.map(({ id, text }) => ({ id, text })).sort((a, b) => a.id.localeCompare(b.id));
-        return { id: q.id, text: q.text, options, skillId: item.skillId, difficulty: item.difficulty,
+        const tags = item.misconceptionTags ?? [];
+        if (tags.some(t => !options.some(o => o.id === t.optionId) || t.optionId === q.options.find(o => o.isCorrect)!.id ||
+          !dto.misconceptions?.some(m => m.id === t.misconceptionId && m.skillId === item.skillId)))
+          throw new BadRequestException('Map only incorrect options to a pattern for the question skill');
+        return { misconceptionTags: tags, id: q.id, text: q.text, options, skillId: item.skillId, difficulty: item.difficulty,
           key: q.options.find(o => o.isCorrect)!.id, hint: dto.mode === 'PRACTICE' ? item.hint?.trim() : undefined };
       });
+      const definitions = dto.misconceptions ?? [];
+      const published = (await r.content.listLessons()).filter(l => l.status === 'PUBLISHED');
+      const units = (await r.content.listUnits()).filter(u => u.sectionSubjectId === cls.id);
+      for (const m of definitions) {
+        const mapped = items.filter(i => i.misconceptionTags.some(t => t.misconceptionId === m.id));
+        const prompts = new Set(mapped.map(i => i.text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')));
+        if (!visited.has(m.skillId) || !m.nameAr.trim() || !m.nameEn.trim() || prompts.size < 2 ||
+            m.lessonIds.some(id => !published.some(l => l.id === id && units.some(u => u.id === l.unitId))))
+          throw new BadRequestException('Each pattern needs a selected skill, bilingual names, two distinct mapped questions, and authorized published lessons');
+      }
       const row = { id: randomUUID(), schoolId: cls.schoolId, sectionSubjectId: cls.id, createdBy: actor.sub,
         unitId: unit.id, title: unit.title, mode: dto.mode, limit: dto.limit };
-      const snapshot = this.snapshots.seal(row, { skills, targets: dto.targetIds, items, rules: this.rules });
+      const snapshot = this.snapshots.seal(row, { skills, targets: dto.targetIds, items, rules: this.rules, misconceptions: definitions });
       await r.support.create('adaptivePools', { ...row, snapshot });
       return { id: row.id };
     }, true);
@@ -82,13 +99,15 @@ export class AdaptiveService {
       if (!banks) return { activities };
       const refs = classRefs(r);
       const units = await r.content.listUnits();
+      const lessons = (await r.content.listLessons()).filter(l => l.status === 'PUBLISHED');
       const catalog = await Promise.all((await visibleClasses(r, actor)).map(async c => {
         const ref = await refs(c.id);
         return { id: c.id, section: ref.sectionName, nameEn: ref.subjectNameEn, nameAr: ref.subjectNameAr,
           units: units.filter(u => u.sectionSubjectId === c.id).map(({ id, title }) => ({ id, title })),
           skills: await subjectSkills(r, c.subjectId),
+          lessons: lessons.filter(l => units.some(u => u.id === l.unitId && u.sectionSubjectId === c.id)).map(({id, title}) => ({id, title})),
           banks: banks.filter(b => b.subjectId === c.subjectId).map(b => ({ id: b.id, name: b.name,
-            questions: b.questions.map(({ id, text, skillIds }) => ({ id, text, skillIds })) })) };
+            questions: b.questions.map(({ id, text, skillIds, options }) => ({ id, text, skillIds, options: options.map(({id, text, isCorrect}) => ({id, text, isCorrect})) })) })) };
       }));
       return { catalog, activities };
     });
@@ -112,7 +131,7 @@ export class AdaptiveService {
       if (!teacher && !enrolled.includes(who.sub)) continue;
       const progress: AdaptiveProgress[] = [];
       for (const session of sessions.filter(s => s.poolId === row.id && enrolled.includes(s.studentId) && (teacher || s.studentId === who.sub))) {
-        const view = await this.view(r, row, session, !teacher && !parent);
+        const view = await this.view(r, row, session, !teacher && !parent, teacher);
         if (!parent || view.report) progress.push(view);
       }
       if (!parent || progress.length) result.push({ id: row.id, title: row.title, mode: row.mode, limit: row.limit, progress });
@@ -120,12 +139,20 @@ export class AdaptiveService {
     return result;
   }
 
-  private async view(r: Repositories, row: AdaptivePool, session: AdaptiveSession, own: boolean): Promise<AdaptiveProgress> {
+  private async view(r: Repositories, row: AdaptivePool, session: AdaptiveSession, own: boolean, teacher = false): Promise<AdaptiveProgress> {
     const state: State = JSON.parse(session.state);
     const pool = this.snapshots.open(row);
+    await loadMisconceptionReviews(r, session.id, state);
     const answered = state.answers.length;
     const student = (await people(r)(session.studentId)).fullName;
     const support = await this.coaching.describe({ r, row, session, pool, state }, own);
+    if (!own || !support.assistancePaused) {
+      const summary = await this.misconceptions.describe(r, row, session, pool, state, teacher, own);
+      if (summary) {
+        if (own) for (const f of summary.findings) if (f.canConfirm) f.noFresh = !await this.coaching.hasConfirmation({ r, row, session, pool, state }, f.id);
+        Object.assign(support, { misconceptions: summary });
+      }
+    }
     if (state.current) {
       const q = pool.items.find(i => i.id === state.current)!;
       const canHelp = !support.assistancePaused && row.mode === 'PRACTICE' && !!q.hint;
@@ -180,11 +207,12 @@ export class AdaptiveService {
         if (questionId) throw notFound();
         const state = await this.initial(r, row, pool, actor.sub);
         const created = await r.support.create('adaptiveSessions', { id: randomUUID(), schoolId: row.schoolId,
-          sectionSubjectId: row.sectionSubjectId, poolId: id, studentId: actor.sub, state: JSON.stringify(state) });
+          sectionSubjectId: row.sectionSubjectId, poolId: id, studentId: actor.sub, state: serializeAdaptiveState(state) });
         return this.view(r, row, created, true);
       }
       if (!questionId) return this.view(r, row, session, true);
       const state: State = JSON.parse(session.state);
+      await loadMisconceptionReviews(r, session.id, state);
       const previous = state.answers.find(a => a.id === questionId);
       if (previous && previous.optionId === optionId) return this.view(r, row, session, true);
       if (state.coach?.pending || questionId !== state.current) throw new ConflictException('Refresh to continue with the current question');
@@ -202,13 +230,13 @@ export class AdaptiveService {
         if (!q.options.some(o => o.id === optionId)) throw new BadRequestException('Select one of the current options');
         // Pin legacy checks before appending a newer observation.
         for (const check of state.coach?.checks ?? []) check.afterAnswers ??= state.answers.length;
-        state.answers.push({ id: q.id, skillId: q.skillId, correct: q.key === optionId, optionId, helped: state.helped });
+        state.answers.push({ misconceptionId: tagAttempt(q, optionId), id: q.id, skillId: q.skillId, correct: q.key === optionId, optionId, helped: state.helped });
         if (state.coach) { delete state.coach.last; state.coach.requests = 0; }
         state.teacherHint = false;
         state.helped = false;
         state.current = select(pool, state, row.limit);
       }
-      const saved = await r.support.update('adaptiveSessions', { ...session, state: JSON.stringify(state) });
+      const saved = await r.support.update('adaptiveSessions', { ...session, state: serializeAdaptiveState(state) });
       return this.view(r, row, saved, true);
     });
     try { return await run(); }

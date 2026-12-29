@@ -12,7 +12,7 @@ export interface Coaching {
   skill: AdaptiveSkill; prerequisite: boolean; recommended: SupportLevel; revision: number;
   lessons: { id: string; title: string }[];
   message?: { level: SupportLevel; text?: string; fallback: boolean; locale: 'ar' | 'en' };
-  check?: { id: string; text: string; options: { id: string; text: string }[]; helped: boolean };
+  check?: { id: string; text: string; options: { id: string; text: string }[]; helped: boolean; confirmation?: boolean };
   noFresh?: boolean; needsTeacher: boolean; pauseForCheck: boolean;
 }
 

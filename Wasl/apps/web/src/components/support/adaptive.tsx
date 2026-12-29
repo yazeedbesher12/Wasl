@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
+import { MisconceptionPanel } from './misconceptions';
 import { CoachingPanel } from './coaching';
 import { useEffect, useState } from 'react';
-import { adaptiveCopy, explain, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
+import { adaptiveCopy, explain, misconceptionForm, misconceptionCopy, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
 import { api } from '@/lib/connected/http';
 
 
@@ -33,10 +34,12 @@ export function Adaptive({ ar, child, school, lesson }: {
       refresh();
     } catch { fail(true); setBusy(false); }
   }
+  const patterns = misconceptionForm(home?.catalog ?? [], draft, ar);
+  const mt = misconceptionCopy(ar);
   const form = setupForm(home?.catalog ?? [], draft, ar);
   const field = (f: SetupField) => <label key={f.label}>{f.label}
     {f.options ? <select value={f.value} onChange={e => setDraft(f.change(e.target.value))}>
-      <option disabled value="">{ar ? 'اختر' : 'Choose'}</option>
+      {!f.options.some(o => o.value === '') && <option disabled value="">{ar ? 'اختر' : 'Choose'}</option>}
       {f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
       : <input value={f.value} type={f.numeric ? 'number' : 'text'} min={1} max={50} maxLength={300}
           onChange={e => setDraft(f.change(e.target.value))} />}
@@ -51,6 +54,12 @@ export function Adaptive({ ar, child, school, lesson }: {
           <p>{form.guidance}</p><div className={'adaptive-grid'}>{form.fields.map(field)}</div>
           <h3>{form.targetLabel}</h3>
           {form.targets.map(s => <label key={s.id}><input type="checkbox" checked={s.selected} onChange={() => setDraft(s.toggle())} /> {s.label}</label>)}
+          <h3>{mt.configure}</h3><p>{mt.configureInfo}</p>
+          {patterns.rows.map(m => <div className="adaptive-row" key={m.id}>
+            <div className="adaptive-grid">{m.fields.map(field)}</div>
+            <button className="button secondary" onClick={() => setDraft(m.remove())}>{mt.remove}</button>
+          </div>)}
+          <button className="button secondary" disabled={!patterns.canAdd} onClick={() => setDraft(patterns.add())}>{mt.add}</button>
           <h3>{form.poolLabel}</h3>
           {form.questions.map(q => <div key={q.id} className={'adaptive-row'}>
             <label><input type="checkbox" checked={q.selected} onChange={() => setDraft(q.toggle())} /> {q.label}</label>
@@ -72,6 +81,9 @@ export function Adaptive({ ar, child, school, lesson }: {
             {p.current.hint ? <p>{p.current.hint}</p> : p.current.canHelp && <button className="button"
               onClick={() => void act('adaptive/' + a.id + '/help', { questionId: p.current!.id })}>{t.hint}</button>}
           </div>}
+          <MisconceptionPanel progress={p} ar={ar} lesson={lesson} teacher={!!home.catalog}
+            send={(route, body) => void act('adaptive/' + a.id + '/' + route, body)}
+            review={(sessionId, body) => void act('adaptive/' + sessionId + '/misconceptions/review', body)} />
           <CoachingPanel progress={p} ar={ar} lesson={lesson} send={(route, body) => void act('adaptive/' + a.id + '/' + route, body)} />
           {p.stop && <p>{t[p.stop]}</p>}
           {p.report?.map(r => {

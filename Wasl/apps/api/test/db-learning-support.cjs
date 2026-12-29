@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -217,6 +217,65 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     }
     await as(tenant, a.teacher, 'metadata', async tx => assert.equal(await tx.adaptiveSession.count(), 1));
     await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.adaptiveSession.updateMany({ data: { state: '{}' } })).count, 0));
+
+    // Misconception review writes use a separate append-only table; teachers still cannot edit learner answers.
+    const patternItems = [];
+    for (let i = 0; i < 4; i++) {
+      const q = await learning.createQuestion(a.teacher, a.bank.id, { type: 'MULTIPLE_CHOICE', text: 'Fraction pattern ' + i, points: 1,
+        options: [{ text: 'Correct', isCorrect: true }, { text: 'Add both parts', isCorrect: false }] });
+      patternItems.push({ id: q.id, skillId: base.id, difficulty: 2,
+        misconceptionTags: [{ optionId: q.options.find(o => !o.isCorrect).id, misconceptionId: 'add-both' }] });
+    }
+    const configured = await api('post', '/adaptive', teacherToken, 201, {
+      sectionSubjectId: a.assignment.id, unitId: a.lesson.unitId, bankId: a.bank.id, targetIds: [base.id], mode: 'DIAGNOSTIC', limit: 1,
+      items: patternItems, misconceptions: [{ id: 'add-both', skillId: base.id, nameAr: 'جمع البسط والمقام', nameEn: 'Add both parts', lessonIds: [a.lesson.id] }],
+    });
+    const patternPath = '/adaptive/' + configured.id;
+    const entry = await api('post', patternPath + '/start', studentToken, 200, {});
+    const suspect = await api('post', patternPath + '/answer', studentToken, 200, {
+      questionId: entry.current.id, optionId: entry.current.options.find(o => o.text === 'Add both parts').id,
+    });
+    const finding = suspect.misconceptions.findings[0];
+    assert.equal(finding.status, 'suspected');
+    assert.equal(finding.nameEn, undefined);
+    await api('post', patternPath + '/misconceptions/verify', studentToken, 200, { patternId: finding.id, revision: finding.revision });
+    const verification = (await api('post', patternPath + '/start', studentToken, 200, {})).coaching.check;
+    const verifyAnswer = () => api('post', patternPath + '/check/answer', studentToken, 200, {
+      questionId: verification.id, optionId: verification.options.find(o => o.text === 'Add both parts').id,
+    });
+    await Promise.all([verifyAnswer(), verifyAnswer()]);
+    const supported = await api('post', patternPath + '/start', studentToken, 200, {});
+    assert.equal(supported.misconceptions.findings[0].status, 'supported');
+    assert.deepEqual(supported.report, suspect.report);
+    const teacherPatterns = (await api('get', '/adaptive', teacherToken, 200)).activities.find(x => x.id === configured.id).progress[0];
+    const target = teacherPatterns.misconceptions.reviewTarget;
+    const reviewPath = '/adaptive/' + target.sessionId + '/misconceptions/review';
+    const review = { patternId: 'add-both', revision: target.revision, decision: 'REJECT', note: 'Discussed another strategy with the student' };
+    await api('post', reviewPath, (await login(a.outsider.email)).accessToken, 404, review);
+    await api('post', reviewPath, parentToken, 403, review);
+    await api('post', reviewPath, studentToken, 403, review);
+    await api('post', reviewPath, teacherToken, 200, review);
+    await api('post', reviewPath, teacherToken, 409, review);
+    const rejected = await api('post', patternPath + '/start', studentToken, 200, {});
+    assert.equal(rejected.misconceptions.findings[0].decision, 'REJECT');
+    assert.deepEqual(rejected.report, suspect.report);
+    const childPattern = (await api('get', '/adaptive/children/' + a.student.sub + '?schoolId=' + a.school.id, parentToken, 200)).activities.find(x => x.id === configured.id).progress[0];
+    assert.equal(childPattern.misconceptions.findings[0].decision, 'REJECT');
+    assert.equal(childPattern.misconceptions.findings[0].reviews, undefined);
+    for (const who of [a.peer, b.student, a.outsider]) {
+      await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.misconceptionReview.findMany(), []));
+    }
+    const beforeState = await as(tenant, a.student, 'metadata', tx => tx.adaptiveSession.findUnique({ where: { id: target.sessionId } }));
+    assert.equal(JSON.parse(beforeState.state).misconceptionReviews, undefined);
+    await as(tenant, a.teacher, 'content-write', async tx => {
+      assert.equal((await tx.adaptiveSession.updateMany({where: {id: target.sessionId}, data: {state: '{}'}})).count, 0);
+    });
+    await assert.rejects(as(tenant, a.student, 'metadata', tx => tx.misconceptionReview.create({data: {
+      id: randomUUID(), schoolId: a.school.id, sectionSubjectId: a.assignment.id, sessionId: target.sessionId,
+      patternId: 'add-both', decision: 'CONFIRM', note: 'Unauthorized learner', reviewedBy: a.student.sub, createdAt: new Date(),
+    }})), denied);
+    await assert.rejects(as(tenant, a.teacher, 'content-write', tx => tx.misconceptionReview.updateMany({data: {note: 'Overwrite history'}})), denied);
+    await assert.rejects(as(tenant, a.teacher, 'content-write', tx => tx.misconceptionReview.deleteMany()), denied);
 
     const work = await grading.create(a.teacher, { sectionSubjectId: a.assignment.id, type: 'ASSIGNMENT', title: 'Evidence' });
     evidenceAssessment = work;

@@ -1,5 +1,7 @@
 # Adaptive explanations
 
+See [misconception detection and teacher review](misconceptions.md) for approved error patterns, independent verification and targeted remediation.
+
 ## Student and family experience
 
 Open Learning path on web or mobile. During practice, or after finishing a diagnostic, the card shows the suggested skill and level of help. Ask for a guiding question, hint, another example, simpler explanation, foundations or less assistance. Linked lesson titles open the existing lesson screen. A published lesson is also the fallback when the tutor is unavailable.

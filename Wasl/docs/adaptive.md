@@ -1,5 +1,7 @@
 # Adaptive diagnosis and practice
 
+See [misconception detection and teacher review](misconceptions.md) for approved error patterns, independent verification and targeted remediation.
+
 See [Adaptive explanations](adaptive-explanations.md) for post-diagnostic remediation, practice help and follow-up checks.
 
 ## Getting started

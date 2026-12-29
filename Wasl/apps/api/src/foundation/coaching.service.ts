@@ -4,6 +4,8 @@ import type { AdaptiveProgress, Coaching, Locale, SupportAction, TutorAnswerDto 
 import { AiService } from '../ai/ai.service';
 import type { AuthUser } from '../auth/auth.types';
 import type { Item, Pool, State } from './adaptive.engine';
+import { canVerify, misconceptionFindings, misconceptionFocus, misconceptionRevision, tagAttempt } from './misconception.policy';
+import { loadMisconceptionReviews, serializeAdaptiveState } from './misconception.reviews';
 import { Snapshots } from './adaptive.snapshot';
 import { allowAssistance, assistancePaused, supportHistory, supportPlan } from './coaching.policy';
 import type { AdaptivePool, AdaptiveSession } from './entities';
@@ -21,13 +23,14 @@ async function openClass(r: Repositories, row: AdaptivePool) {
   return year && !year.archived;
 }
 
-async function resources(r: Repositories, row: AdaptivePool, skillId: string) {
+async function resources(r: Repositories, row: AdaptivePool, skillId: string, preferred: string[] = []) {
   const units = (await r.content.listUnits()).filter(u => u.sectionSubjectId === row.sectionSubjectId);
   const rules = (await r.support.list('rules')).filter(rule => rule.active && rule.skillId === skillId &&
     rule.sectionSubjectId === row.sectionSubjectId && rule.lessonId);
   const published = (await r.content.listLessons()).filter(l => l.status === 'PUBLISHED' && units.some(u => u.id === l.unitId));
   const linked = published.filter(l => rules.some(rule => rule.lessonId === l.id));
-  const selected = (linked.length ? linked : published.filter(l => l.unitId === row.unitId))
+  const targeted = published.filter(l => preferred.includes(l.id));
+  const selected = (targeted.length ? targeted : linked.length ? linked : published.filter(l => l.unitId === row.unitId))
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)).slice(0, 8);
   return { lessons: selected.map(({ id, title }) => ({ id, title })),
     digest: createHash('sha256').update(JSON.stringify(selected)).digest('hex') };
@@ -47,6 +50,7 @@ export class CoachingService {
       await allowAssistance(r, actor.sub);
       if (!await openClass(r, row)) throw notFound();
       const state: State = JSON.parse(session.state);
+      await loadMisconceptionReviews(r, session.id, state);
       return fn({ r, row, state, pool: this.snapshots.open(row), session });
     });
   }
@@ -61,7 +65,7 @@ export class CoachingService {
     return item;
   }
 
-  private async fresh({ r, row, session, pool }: Context, skillId: string) {
+  private async fresh({ r, row, session, pool }: Context, skillId: string, patternId?: string) {
     const used = new Set<string>();
     const seenText = new Set<string>();
     const visited = new Set<string>();
@@ -87,7 +91,7 @@ export class CoachingService {
     }
     for (const choice of choices) for (const q of choice.pool.items) if (used.has(q.id)) seenText.add(normalize(q.text));
     for (const choice of choices) {
-      const item = choice.pool.items.filter(q => q.skillId === skillId && !used.has(q.id) && !seenText.has(normalize(q.text)))
+      const item = choice.pool.items.filter(q => q.skillId === skillId && (!patternId || choice.row.id === row.id && q.misconceptionTags?.some(t => t.misconceptionId === patternId)) && !used.has(q.id) && !seenText.has(normalize(q.text)))
         .sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id))[0];
       if (item) return { id: item.id, poolId: choice.row.id, skillId, helped: false };
     }
@@ -101,7 +105,7 @@ export class CoachingService {
     if (!await openClass(r, row) || await assistancePaused(r, session.studentId)) return { assistancePaused: true };
     const plan = supportPlan(pool, state);
     if (!plan) return summary;
-    const refs = await resources(r, row, plan.skill.id);
+    const refs = await resources(r, row, plan.skill.id, misconceptionFocus(pool, state)?.lessonIds);
     const coaching: Coaching = { skill: plan.skill, recommended: plan.level, prerequisite: plan.prerequisite,
       lessons: refs.lessons, revision: plan.revision, needsTeacher: plan.needsTeacher, pauseForCheck: plan.pauseForCheck };
     const last = state.coach?.last;
@@ -112,7 +116,7 @@ export class CoachingService {
     }
     if (state.coach?.pending) {
       const { id, text, options } = await this.pendingItem(context);
-      coaching.check = { id, text, options, helped: state.coach.pending.helped };
+      coaching.check = { id, text, options, helped: state.coach.pending.helped, confirmation: !!state.coach.pending.confirmationFor };
     }
     return { ...summary, coaching };
   }
@@ -120,11 +124,12 @@ export class CoachingService {
   async explain(actor: AuthUser, id: string, revision: number, action: SupportAction, locale: Locale) {
     // Never hold a database transaction open while the model is running.
     const prepared = await this.run(actor, id, async ({ r, row, state, session, pool }) => {
+      if (state.coach?.pending?.confirmationFor) throw stale();
       const plan = supportPlan(pool, state, action);
       if (!plan || plan.revision !== revision || plan.needsTeacher || plan.pauseForCheck) throw stale();
-      const refs = await resources(r, row, plan.skill.id);
+      const refs = await resources(r, row, plan.skill.id, misconceptionFocus(pool, state)?.lessonIds);
       if (!refs.lessons.length) throw new BadRequestException('No published lesson available');
-      return { plan, refs, before: session.state, classId: row.sectionSubjectId };
+      return { plan, refs, before: session.state, reviewRevision: misconceptionRevision(state), classId: row.sectionSubjectId };
     });
     const { plan, refs } = prepared;
     const lessonIds = refs.lessons.map(l => l.id);
@@ -138,7 +143,7 @@ export class CoachingService {
     }
     return this.run(actor, id, async context => {
       const { r, row, session, state, pool } = context;
-      if (session.state !== prepared.before || (await resources(r, row, plan.skill.id)).digest !== refs.digest) throw stale();
+      if (session.state !== prepared.before || misconceptionRevision(state) !== prepared.reviewRevision || (await resources(r, row, plan.skill.id, misconceptionFocus(pool, state)?.lessonIds)).digest !== refs.digest) throw stale();
       const cited = result?.citations.filter(c => lessonIds.includes(c.lessonId) && c.quote.trim()).map(c => c.lessonId) ?? [];
       const answer = result?.answer?.trim();
       const exampleHash = plan.level === 'example' && answer ? createHash('sha256').update(normalize(answer)).digest('hex') : undefined;
@@ -154,7 +159,30 @@ export class CoachingService {
       record.events.push({ skillId: plan.skill.id, level: plan.level, fallback: !safe, exampleHash: safe ? exampleHash : undefined });
       if (record.pending) record.pending.helped = true;
       else if (state.current) { state.teacherHint ??= state.helped; state.helped = true; }
-      await r.support.update('adaptiveSessions', { ...session, state: JSON.stringify(state) });
+      await r.support.update('adaptiveSessions', { ...session, state: serializeAdaptiveState(state) });
+      return { saved: true };
+    });
+  }
+
+  hasConfirmation(context: Context, patternId: string) {
+    const finding = misconceptionFindings(context.pool, context.state).find(f => f.definition.id === patternId);
+    return finding && canVerify(finding) ? this.fresh(context, finding.definition.skillId, patternId).then(Boolean) : Promise.resolve(false);
+  }
+
+  startConfirmation(actor: AuthUser, id: string, patternId: string, revision: number) {
+    return this.run(actor, id, async context => {
+      const { r, session, state, pool } = context;
+      if (state.coach?.pending?.confirmationFor === patternId) return { saved: true };
+      if (state.coach?.pending || revision !== misconceptionRevision(state)) throw stale();
+      const finding = misconceptionFindings(pool, state).find(f => f.definition.id === patternId);
+      if (!finding || !canVerify(finding)) throw stale();
+      const pending = await this.fresh(context, finding.definition.skillId, patternId);
+      if (!pending) throw new ConflictException('No fresh approved verification question');
+      const record = state.coach ??= { events: [], checks: [], requests: 0 };
+      record.pending = { ...pending, confirmationFor: patternId };
+      record.requests = 0;
+      delete record.last;
+      await r.support.update('adaptiveSessions', { ...session, state: serializeAdaptiveState(state) });
       return { saved: true };
     });
   }
@@ -166,12 +194,12 @@ export class CoachingService {
       if (record?.pending) return { saved: true };
       const plan = supportPlan(pool, state);
       if (!record?.last || !plan || plan.needsTeacher || plan.revision !== revision ||
-          record.last.skillId !== plan.skill.id || record.last.sources !== (await resources(r, row, plan.skill.id)).digest) throw stale();
+          record.last.skillId !== plan.skill.id || record.last.sources !== (await resources(r, row, plan.skill.id, misconceptionFocus(pool, state)?.lessonIds)).digest) throw stale();
       record.pending = await this.fresh(context, plan.skill.id);
       if (!record.pending) throw new ConflictException('No fresh approved question');
       record.requests = 0;
       delete record.last;
-      await r.support.update('adaptiveSessions', { ...session, state: JSON.stringify(state) });
+      await r.support.update('adaptiveSessions', { ...session, state: serializeAdaptiveState(state) });
       return { saved: true };
     });
   }
@@ -185,12 +213,12 @@ export class CoachingService {
       if (!record?.pending || record.pending.id !== questionId) throw stale();
       const q = await this.pendingItem(context);
       if (!q.options.some(o => o.id === optionId)) throw new BadRequestException('Choose an option on the current check');
-      record.checks.push({ id: q.id, skillId: q.skillId, optionId, helped: record.pending.helped,
+      record.checks.push({ misconceptionId: record.pending.poolId === context.row.id ? tagAttempt(q, optionId) : undefined, confirmationFor: record.pending.confirmationFor, id: q.id, skillId: q.skillId, optionId, helped: record.pending.helped,
         correct: q.key === optionId, afterAnswers: state.answers.length });
       record.requests = 0;
       delete record.pending;
       delete record.last;
-      await r.support.update('adaptiveSessions', { ...session, state: JSON.stringify(state) });
+      await r.support.update('adaptiveSessions', { ...session, state: serializeAdaptiveState(state) });
       return { saved: true };
     });
   }

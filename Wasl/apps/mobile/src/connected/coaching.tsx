@@ -22,7 +22,7 @@ export function NativeCoaching({ progress, disabled, send }: {
       <Txt title>{t.name(c.skill)} · {t.levels[c.recommended]}</Txt>
       <Txt>{c.prerequisite ? t.gap : t.why}</Txt>
       {q && <>
-        <Txt>{t.check}</Txt><Txt muted>{q.helped ? t.assisted : t.independent}</Txt><Txt title>{q.text}</Txt>
+        <Txt>{q.confirmation ? (ar ? 'سؤال تحقق مستقل قبل اختيار العلاج' : 'Independent verification before choosing support') : t.check}</Txt><Txt muted>{q.helped ? t.assisted : t.independent}</Txt><Txt title>{q.text}</Txt>
         {q.options.map(o => <Button secondary key={o.id} disabled={disabled}
           onPress={() => send('check/answer', { questionId: q.id, optionId: o.id })}>{o.text}</Button>)}
       </>}
@@ -33,8 +33,8 @@ export function NativeCoaching({ progress, disabled, send }: {
         </Txt>
       </>}
       {!c.lessons.length && <Txt>{t.noLesson}</Txt>}
-      {c.lessons.map(l => <Button secondary key={l.id} onPress={() => void go({ page: 'lessons', id: l.id })}>{l.title}</Button>)}
-      {c.lessons.length > 0 && !c.pauseForCheck && SUPPORT_ACTIONS.map(action =>
+      {!q?.confirmation && c.lessons.map(l => <Button secondary key={l.id} onPress={() => void go({ page: 'lessons', id: l.id })}>{l.title}</Button>)}
+      {c.lessons.length > 0 && !c.pauseForCheck && !q?.confirmation && SUPPORT_ACTIONS.map(action =>
         <Button secondary={action !== 'recommended'} key={action} disabled={disabled}
           onPress={() => send('explain', { action, locale: ar ? 'ar' : 'en', revision: c.revision })}>{t.actions[action]}</Button>)}
       {!q && c.message && (c.noFresh ? <Txt>{t.noFresh}</Txt> :

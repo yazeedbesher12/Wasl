@@ -20,6 +20,10 @@ export interface Section { id: string; schoolId: string; gradeId: string; academ
 export interface Subject { id: string; schoolId: string; nameAr: string; nameEn: string; code: string | null }
 export interface SectionSubject { id: string; schoolId: string; sectionId: string; subjectId: string; teacherId: string | null }
 export interface Enrollment { id: string; schoolId: string; sectionId: string; studentId: string; status: EnrollmentStatus; createdAt: Date }
+export interface MisconceptionReviewRow {
+  id: string; schoolId: string; sectionSubjectId: string; sessionId: string; patternId: string;
+  decision: string; replacementId: string | null; note: string; reviewedBy: string; createdAt: Date;
+}
 export interface AdaptivePool {
   id: string; schoolId: string; sectionSubjectId: string; unitId: string; createdBy: string;
   title: string; mode: 'DIAGNOSTIC' | 'PRACTICE'; limit: number; snapshot: string;
@@ -66,5 +70,5 @@ export interface InterventionPlan { id: string; schoolId: string; alertId: strin
 /** Rows addressed by a single id, written through the generic support table API. */
 export type AiRequestKind = 'TUTOR' | 'QUESTIONS' | 'SUMMARY' | 'RUBRIC';
 export interface AiRequest { id: string; schoolId: string; userId: string; kind: AiRequestKind; inputTokens: number; outputTokens: number; createdAt: Date }
-export interface SupportMap { adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export interface SupportMap { misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

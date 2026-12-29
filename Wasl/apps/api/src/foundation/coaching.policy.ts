@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { SupportAction, SupportLevel, SupportSummary } from '@wasl/shared';
 import type { Attempt, Pool, State } from './adaptive.engine';
+import { misconceptionFocus } from './misconception.policy';
 import { assessmentStatus } from './assessment.policy';
 import type { Repositories } from './repositories';
 import { visibleClasses } from './support.context';
@@ -9,7 +10,7 @@ export interface CoachingRecord {
   events: { skillId: string; level: SupportLevel; fallback?: boolean; exampleHash?: string }[];
   checks: (Attempt & { afterAnswers?: number })[];
   requests: number;
-  pending?: { poolId: string; id: string; skillId: string; helped: boolean };
+  pending?: { confirmationFor?: string; poolId: string; id: string; skillId: string; helped: boolean };
   last?: { skillId: string; level: SupportLevel; text?: string; locale: 'ar' | 'en'; sources: string; lessonIds: string[] };
 }
 
@@ -22,6 +23,11 @@ export async function assistancePaused(r: Repositories, studentId: string) {
     p.mode === 'DIAGNOSTIC' && classes.has(p.sectionSubjectId)).map(p => p.id));
   return (await r.support.list('adaptiveSessions')).some(s => s.studentId === studentId &&
     diagnostics.has(s.poolId) && !!JSON.parse(s.state).current);
+}
+
+export async function verificationPending(r: Repositories, studentId: string) {
+  return (await r.support.list('adaptiveSessions')).some(s => s.studentId === studentId &&
+    !!JSON.parse(s.state).coach?.pending?.confirmationFor);
 }
 
 export async function allowAssistance(r: Repositories, studentId: string) {
@@ -73,14 +79,15 @@ export function supportPlan(pool: Pool, state: State, action: SupportAction = 'r
     const justSucceeded = summary?.last === 'independent' && attempts.at(-1) === checks.at(-1);
     return { skill, gap, misses, checks, summary, justSucceeded };
   });
+  const pattern = misconceptionFocus(pool, state);
   const current = pool.items.find(q => q.id === state.current);
-  const target = stats.find(s => s.skill.id === (record?.pending?.skillId ?? current?.skillId)) ??
+  const target = stats.find(s => s.skill.id === (record?.pending?.skillId ?? pattern?.skillId ?? current?.skillId)) ??
     stats.filter(s => pool.targets.includes(s.skill.id)).sort((a, b) => b.misses - a.misses)[0];
   if (!target) return;
   const ancestors = new Set(target.skill.prerequisiteIds);
   for (const id of ancestors) stats.find(s => s.skill.id === id)?.skill.prerequisiteIds.forEach(p => ancestors.add(p));
   const gap = stats.find(s => ancestors.has(s.skill.id) && s.gap && !s.justSucceeded);
-  const focus = record?.pending ? target : gap ?? target;
+  const focus = record?.pending || pattern ? target : gap ?? target;
   const skill = focus.skill;
   const used = (record?.events ?? []).filter(e => e.skillId === skill.id).map(e => e.level);
   const previous = used.at(-1);
@@ -93,7 +100,7 @@ export function supportPlan(pool: Pool, state: State, action: SupportAction = 'r
     simpler: 'foundation', hint: 'hint', example: 'example', foundation: 'foundation', recommended: levels[depth],
   };
 
-  return { skill, level: requested[action], prerequisite: !!gap && !record?.pending,
+  return { skill, level: pattern && action === 'recommended' ? 'foundation' as const : requested[action], prerequisite: !!gap && !record?.pending,
     needsTeacher: !!focus.summary?.needsTeacher,
     revision: state.answers.length + (record?.events.length ?? 0) + 2 * (record?.checks.length ?? 0) + Number(!!record?.pending),
     pauseForCheck: (record?.requests ?? 0) >= 5,

@@ -57,7 +57,7 @@ export function setupForm(catalog: AdaptiveCatalog[], d: AdaptiveSetup, ar: bool
       options: catalog.map(c => ({ value: c.id, label: (ar ? c.nameAr : c.nameEn) + ' · ' + c.section })) },
     { label: ar ? 'الوحدة' : 'Unit', value: d.unitId, change: v => ({ ...d, unitId: v }),
       options: (cls?.units ?? []).map(u => ({ value: u.id, label: u.title })) },
-    { label: ar ? 'بنك الأسئلة' : 'Question bank', value: d.bankId, change: v => ({ ...d, bankId: v, items: [] }),
+    { label: ar ? 'بنك الأسئلة' : 'Question bank', value: d.bankId, change: v => ({ ...d, bankId: v, items: [], misconceptions: [] }),
       options: (cls?.banks ?? []).map(b => ({ value: b.id, label: b.name })) },
     { label: ar ? 'النمط' : 'Mode', value: d.mode, change: v => ({ ...d, mode: v === 'PRACTICE' ? v : 'DIAGNOSTIC' }),
       options: ['DIAGNOSTIC', 'PRACTICE'].map((value, i) => ({ value, label: i ? t.PRACTICE : t.DIAGNOSTIC })) },
@@ -68,7 +68,7 @@ export function setupForm(catalog: AdaptiveCatalog[], d: AdaptiveSetup, ar: bool
   const targets = skills.map(s => {
     const selected = d.targetIds.includes(s.id);
     return { id: s.id, label: t.skill(s), selected, toggle: () => ({ ...d, items: [],
-      targetIds: selected ? d.targetIds.filter(id => id !== s.id) : [...d.targetIds, s.id] }) };
+      misconceptions: [], targetIds: selected ? d.targetIds.filter(id => id !== s.id) : [...d.targetIds, s.id] }) };
   });
   const eligible = new Set(d.targetIds);
   for (const id of eligible) skills.find(s => s.id === id)?.prerequisiteIds.forEach(p => eligible.add(p));
@@ -81,23 +81,34 @@ export function setupForm(catalog: AdaptiveCatalog[], d: AdaptiveSetup, ar: bool
     if (item) {
       controls.push({ label: ar ? 'المهارة' : 'Skill', value: item.skillId,
         options: options.map(s => ({ value: s.id, label: t.skill(s) })),
-        change: skillId => ({ ...d, items: [...rest, { ...item, skillId }] }) },
+        change: skillId => ({ ...d, items: [...rest, { ...item, skillId, misconceptionTags: [] }] }) },
       { label: ar ? 'الصعوبة' : 'Difficulty', value: String(item.difficulty),
         options: (ar ? ['سهل', 'متوسط', 'متقدم'] : ['Easy', 'Medium', 'Advanced']).map((label, i) => ({ value: String(i + 1), label })),
         change: v => ({ ...d, items: [...rest, { ...item, difficulty: Number(v) }] }) });
       if (d.mode === 'PRACTICE') controls.push({ label: ar ? 'تلميح اختياري' : 'Optional hint', value: item.hint ?? '',
         change: hint => ({ ...d, items: [...rest, { ...item, hint }] }) });
     }
+    if (item) for (const option of q.options?.filter(o => !o.isCorrect) ?? []) {
+      controls.push({ label: (ar ? 'نمط الإجابة: ' : 'Error pattern: ') + option.text,
+        value: item.misconceptionTags?.find(t => t.optionId === option.id)?.misconceptionId ?? '',
+        options: [{ value: '', label: ar ? 'غير مصنفة' : 'Unclassified' }, ...(d.misconceptions ?? []).filter(m => m.skillId === item.skillId).map(m => ({ value: m.id, label: ar ? m.nameAr || m.id : m.nameEn || m.id }))],
+        change: misconceptionId => ({ ...d, items: [...rest, { ...item, misconceptionTags: [
+          ...(item.misconceptionTags ?? []).filter(t => t.optionId !== option.id),
+          ...(misconceptionId ? [{ optionId: option.id, misconceptionId }] : []),
+        ] }] }) });
+    }
     return [{ id: q.id, label: q.text, selected: !!item, controls, toggle: () => ({ ...d, items: item ? rest :
       [...rest, { id: q.id, difficulty: 2, skillId: options[0].id }] }) }];
   });
-  const valid = !!(cls && d.unitId && bank && d.targetIds.length && d.targetIds.length <= 20 && d.items.length &&
+  const patternsValid = (d.misconceptions ?? []).every(m => m.nameAr.trim() && m.nameAr.length <= 100 && m.nameEn.trim() && m.nameEn.length <= 100 &&
+    new Set(d.items.filter(i => i.skillId === m.skillId && i.misconceptionTags?.some(t => t.misconceptionId === m.id)).map(i => bank?.questions.find(q => q.id === i.id)?.text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''))).size >= 2);
+  const valid = patternsValid && !!(cls && d.unitId && bank && d.targetIds.length && d.targetIds.length <= 20 && d.items.length &&
     d.items.length <= 100 && Number.isInteger(d.limit) && d.limit >= 1 && d.limit <= 50);
   return { fields, targets, questions, valid,
     targetLabel: ar ? 'المهارات المستهدفة (حتى ٢٠)' : 'Target skills (up to 20)',
     poolLabel: ar ? 'اختر أسئلة للوحدة ومهاراتها السابقة (حتى ١٠٠)' : 'Approve questions for the unit and prerequisites (up to 100)',
     guidance: ar ? 'اختر صفًا ووحدة وبنكًا ومهارات لها أسئلة اختيار أو صواب وخطأ. تغيير المهارات يعيد ضبط الاختيارات.'
       : 'Choose a class, unit, bank and skills with choice or true/false items. Changing targets clears approvals.',
-    warning: valid && d.items.length < d.limit ? (ar ? 'عدد الأسئلة أقل من الحد. سينتهي النشاط مبكرًا.' : 'Fewer questions than the limit. This activity will finish early.') : '',
+    warning: valid && d.misconceptions?.length && d.items.length <= d.limit ? (ar ? 'خصص أسئلة أكثر من حد النشاط لتبقى أسئلة جديدة للتحقق من النمط.' : 'Approve more questions than the activity limit to leave fresh questions for pattern verification.') : valid && d.items.length < d.limit ? (ar ? 'عدد الأسئلة أقل من الحد. سينتهي النشاط مبكرًا.' : 'Fewer questions than the limit. This activity will finish early.') : '',
   };
 }

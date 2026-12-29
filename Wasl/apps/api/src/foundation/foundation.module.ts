@@ -4,6 +4,7 @@ import { AnnouncementsController, NotificationsController } from './communicatio
 import { CommunicationService } from './communication.service';
 import { AssessmentsController, SubmissionsController, ResultsController } from './assessment.controllers';
 import { AiModule } from '../ai/ai.module';
+import { MisconceptionService } from './misconception.service';
 import { CoachingService } from './coaching.service';
 import { Snapshots } from './adaptive.snapshot';
 import { AdaptiveService } from './adaptive.service';
@@ -23,6 +24,6 @@ import { LearningService } from './learning.service';
 @Module({
   imports: [AiModule],
   controllers: [AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
-  providers: [Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
+  providers: [MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
 })
 export class FoundationModule {}

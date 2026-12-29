@@ -20,7 +20,7 @@ export function CoachingPanel({ progress, ar, lesson, send }: {
       <h4>{t.name(c.skill)} · {t.levels[c.recommended]}</h4>
       <p>{c.prerequisite ? t.gap : t.why}</p>
       {q && <div className="adaptive-stack">
-        <strong>{t.check}</strong><p>{q.helped ? t.assisted : t.independent}</p>
+        <strong>{q.confirmation ? (ar ? 'سؤال تحقق مستقل قبل اختيار العلاج' : 'Independent verification before choosing support') : t.check}</strong><p>{q.helped ? t.assisted : t.independent}</p>
         <h4>{q.text}</h4>
         {q.options.map(o => <button type="button" className="button secondary" key={o.id}
           onClick={() => send('check/answer', { questionId: q.id, optionId: o.id })}>{o.text}</button>)}
@@ -30,8 +30,8 @@ export function CoachingPanel({ progress, ar, lesson, send }: {
         {c.message.text ? <p lang={c.message.locale} dir="auto" className="adaptive-message">{c.message.text}</p> : <p>{t.unavailable}</p>}
       </div>}
       {!c.lessons.length && <p>{t.noLesson}</p>}
-      {c.lessons.map(l => lesson && <Link key={l.id} href={lesson(l.id)}>{l.title}</Link>)}
-      {c.lessons.length > 0 && !c.pauseForCheck && <div className="adaptive-grid">
+      {!q?.confirmation && c.lessons.map(l => lesson && <Link key={l.id} href={lesson(l.id)}>{l.title}</Link>)}
+      {c.lessons.length > 0 && !c.pauseForCheck && !q?.confirmation && <div className="adaptive-grid">
         {SUPPORT_ACTIONS.map(action => <button type="button" className={action === 'recommended' ? 'button' : 'button secondary'} key={action}
           onClick={() => send('explain', { action, locale: ar ? 'ar' : 'en', revision: c.revision })}>{t.actions[action]}</button>)}
       </div>}

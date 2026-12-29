@@ -94,9 +94,13 @@ jobs:
       - name: Production web browser workflow
         env:
           WASL_TEST_WEB_PRODUCTION: '1'
-        run: pnpm --filter @wasl/web test:integration
+        run: |
+          pnpm --filter @wasl/web test:integration
+          pnpm --filter @wasl/web exec node test/api-flows.cjs --misconceptions-only
       - name: Expo web export and browser workflow
-        run: pnpm --filter @wasl/web test:mobile
+        run: |
+          pnpm --filter @wasl/web test:mobile
+          pnpm --filter @wasl/web exec node test/mobile-flows.cjs --misconceptions-only
       - name: Report dependency advisories
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm ci:audit

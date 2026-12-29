@@ -127,6 +127,44 @@ async function main() {
     assert((await response).ok());
     await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
   }
+  if (process.argv.includes('--misconceptions-only')) {
+    const {prepareMisconception} = require('./misconception-fixture.cjs');
+    const button = name => page.getByRole('button', {name, exact: true}).first();
+    const auth = await fetch(api + '/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email: 'teacher1@wasl.test', password})});
+    const {accessToken} = await auth.json();
+    await prepareMisconception(async (route, body) => {
+      const response = await fetch(api + '/' + route, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken}, body: JSON.stringify(body)});
+      return {status: response.status, body: await response.json()};
+    });
+    await login('student1@wasl.test');
+    await button('More').click();
+    await button('Learning path').click();
+    await button('Start').click();
+    await button('Add both parts').click();
+    await page.getByText('Suspected; verification needed', {exact: true}).waitFor();
+    await button('Verify with another question').click();
+    await page.getByText('Independent verification before choosing support', {exact: true}).waitFor();
+    await page.reload();
+    await login('student1@wasl.test');
+    await button('More').click();
+    await button('Learning path').click();
+    await button('Add both parts').click();
+    await page.getByText('Adding both parts directly', {exact: true}).waitFor();
+    await button('عربي').click();
+    await page.getByText('جمع البسط والمقام مباشرة', {exact: true}).waitFor();
+    await button('English').click();
+    await button('Sign out').click();
+    await login('teacher1@wasl.test');
+    await button('More').click();
+    await button('Create activity').click();
+    await page.getByText('Adding both parts directly', {exact: true}).waitFor();
+    await page.getByLabel('Review reason', {exact: true}).fill('Reviewed together with learner');
+    await button('Save review').click();
+    await page.getByText(/Teacher confirmed/).first().waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS native misconception verification, reload, Arabic and teacher review');
+    return;
+  }
   if (process.argv.includes('--adaptive-only')) {
     const button = name => page.getByRole('button', { name, exact: true }).first();
     const choose = async (field, option) => {

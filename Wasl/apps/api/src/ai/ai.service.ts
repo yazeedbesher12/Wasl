@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -10,7 +10,7 @@ import type { AiRequestKind, Lesson, SectionSubject } from '../foundation/entiti
 import type { Repositories } from '../foundation/repositories';
 import { SupportContext } from '../foundation/support.context';
 import { localDay } from '../foundation/support.tables';
-import { allowAssistance, assistancePaused } from '../foundation/coaching.policy';
+import { allowAssistance, assistancePaused, verificationPending } from '../foundation/coaching.policy';
 import type { SupportLevel } from '@wasl/shared';
 import { AiClient } from './ai.client';
 import type { AiUsage } from './ai.client';
@@ -35,7 +35,7 @@ export class AiService {
 
   status(actor: AuthUser): Promise<AiStatusDto> {
     return this.ctx.run(actor, ['TEACHER', 'STUDENT'], async r => ({ enabled: this.client.enabled, ...await this.usage(r, actor),
-      ...(actor.role === 'STUDENT' && await assistancePaused(r, actor.sub) ? { assistancePaused: true } : {}) }));
+      ...(actor.role === 'STUDENT' && (await assistancePaused(r, actor.sub) || await verificationPending(r, actor.sub)) ? { assistancePaused: true } : {}) }));
   }
 
   async ask(actor: AuthUser, input: TutorAskDto, coaching?: {
@@ -44,6 +44,7 @@ export class AiService {
     const locale = input.locale ?? 'ar';
     const prepared = await this.ctx.run(actor, ['STUDENT'], async r => {
       await allowAssistance(r, actor.sub);
+      if (await verificationPending(r, actor.sub)) throw new ForbiddenException('Complete the independent verification before requesting tutoring');
       await this.admit(r, actor);
       const assignment = (await studentClasses(r, actor.sub)).find(a => a.id === input.sectionSubjectId);
       if (!assignment) throw notFound();
@@ -62,6 +63,7 @@ export class AiService {
     const usage = await this.log(actor, 'TUTOR', result.usage);
     await this.ctx.run(actor, ['STUDENT'], async r => {
       await allowAssistance(r, actor.sub);
+      if (await verificationPending(r, actor.sub)) throw new ForbiddenException('Complete the independent verification before requesting tutoring');
       if (!(await studentClasses(r, actor.sub)).some(c => c.id === input.sectionSubjectId)) throw notFound();
       const visible = (await classLessons(r, input.sectionSubjectId)).filter(l => l.status === 'PUBLISHED').map(source);
       if (!prepared.sources.every(s => visible.some(v => v.id === s.id && v.title === s.title && v.text === s.text))) throw notFound();

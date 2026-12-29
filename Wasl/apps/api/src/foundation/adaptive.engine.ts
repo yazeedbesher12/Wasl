@@ -9,10 +9,12 @@ export function adaptiveRules(minimum = 3, mastery = 0.8, foundation = 0.4): Rul
   return { minimum, mastery, foundation };
 }
 export interface Pool {
+  misconceptions?: import('@wasl/shared').MisconceptionDefinition[];
   skills: AdaptiveSkill[]; targets: string[]; items: Item[]; rules: Rules;
 }
-export interface Attempt { id: string; skillId: string; optionId: string; helped: boolean; correct: boolean }
+export interface Attempt { misconceptionId?: string; confirmationFor?: string; id: string; skillId: string; optionId: string; helped: boolean; correct: boolean }
 export interface State {
+  misconceptionReviews?: Record<string, import('@wasl/shared').MisconceptionReview[]>;
   // From completed diagnoses, used for explanation choice only.
   diagnosticContext?: Record<string, number[]>;
   teacherHint?: boolean;

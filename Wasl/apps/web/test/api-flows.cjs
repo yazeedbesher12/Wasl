@@ -362,6 +362,59 @@ async function main() {
     console.log('PASS notification View, explicit read/reopen/reload, localized dates and cross-user denial');
     return;
   }
+  if (process.argv.includes('--misconceptions-only')) {
+    const {prepareMisconception} = require('./misconception-fixture.cjs');
+    const teacher = await signIn('teacher1@wasl.test');
+    const {questions} = await prepareMisconception((route, body) => browserJson(teacher.page, route, body), false);
+    await teacher.page.goto(base + '/teacher/paths');
+    const editor = teacher.page.locator('.adaptive-box');
+    await editor.getByRole('button', {name: 'Create activity', exact: true}).click();
+    for (const [name, value] of [['Class', 405], ['Unit', 407], ['Question bank', 701]])
+      await editor.getByRole('combobox', {name, exact: true}).selectOption(id(value));
+    await editor.getByRole('combobox', {name: 'Mode', exact: true}).selectOption('PRACTICE');
+    await editor.getByLabel('Question limit (1–50)', {exact: true}).fill('1');
+    await editor.getByLabel('Fractions', {exact: true}).check();
+    await editor.getByRole('button', {name: 'Add error pattern', exact: true}).click();
+    await editor.getByLabel('اسم النمط بالعربية', {exact: true}).fill('جمع البسط والمقام مباشرة');
+    await editor.getByLabel('Pattern name in English', {exact: true}).fill('Adding both parts directly');
+    await editor.getByRole('combobox', {name: 'Published remedial lesson', exact: true}).selectOption(id(408));
+    for (const q of questions) await editor.getByLabel(q.text, {exact: true}).check();
+    for (const field of await editor.getByRole('combobox', {name: 'Error pattern: Add both parts', exact: true}).all()) await field.selectOption('pattern-1');
+    await editor.getByRole('button', {name: 'Approve questions and publish', exact: true}).click();
+    await editor.locator('article').waitFor();
+    const student = await signIn('student1@wasl.test', 390);
+    await student.page.goto(base + '/student/path');
+    const activity = student.page.locator('.adaptive-box');
+    await activity.getByRole('button', {name: 'Start', exact: true}).click();
+    await activity.getByRole('button', {name: 'Add both parts', exact: true}).click();
+    await activity.getByText('Suspected; verification needed', {exact: true}).waitFor();
+    assert.equal(await activity.getByText('Adding both parts directly', {exact: true}).count(), 0);
+    await activity.getByRole('button', {name: 'Verify with another question', exact: true}).click();
+    await activity.getByText('Independent verification before choosing support', {exact: true}).waitFor();
+    assert.equal(await activity.getByRole('button', {name: 'Hint', exact: true}).count(), 0);
+    await student.page.reload();
+    await activity.getByRole('button', {name: 'Add both parts', exact: true}).click();
+    await activity.getByText('Pattern supported by verification', {exact: true}).waitFor();
+    await activity.getByText('Adding both parts directly', {exact: true}).waitFor();
+    await student.page.getByRole('button', {name: 'عربي', exact: true}).click();
+    await activity.getByText('جمع البسط والمقام مباشرة', {exact: true}).waitFor();
+    assert(await activity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await activate(teacher);
+    await teacher.page.reload();
+    const reviewEditor = teacher.page.locator('.adaptive-box');
+    await reviewEditor.getByRole('combobox', {name: 'Teacher decision', exact: true}).selectOption('REJECT');
+    await reviewEditor.getByLabel('Review reason', {exact: true}).fill('Student demonstrated another strategy');
+    await reviewEditor.getByRole('button', {name: 'Save review', exact: true}).click();
+    await reviewEditor.getByText(/Teacher rejected/).first().waitFor();
+    const parent = await signIn('parent@wasl.test');
+    await parent.page.goto(base + '/parent/path?child=' + id(112) + '&school=' + id(1));
+    const summary = parent.page.locator('.adaptive-box');
+    await summary.getByText(/Teacher rejected/).waitFor();
+    assert.equal(await summary.getByRole('button', {name: 'Verify with another question', exact: true}).count(), 0);
+    assert.equal(await summary.getByText(/Student demonstrated another strategy/).count(), 0);
+    console.log('PASS misconception configuration, independent verification, reload, Arabic, teacher review and parent-safe summary');
+    return;
+  }
   if (process.argv.includes('--adaptive-only')) {
     const teacher = await signIn('teacher1@wasl.test');
     const skill = await browserJson(teacher.page, 'skills', { subjectId: id(404), nameAr: 'الجمع', nameEn: 'Sums' });
