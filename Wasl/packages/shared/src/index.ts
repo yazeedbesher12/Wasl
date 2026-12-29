@@ -57,6 +57,7 @@ export * from './support';
 export * from './localization';
 export * from './ai';
 export * from './adaptive';
+export * from './review';
 export * from './misconceptions';
 export * from './coaching';
 export * from './adaptive-form';

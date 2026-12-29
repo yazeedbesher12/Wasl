@@ -44,3 +44,5 @@ In apps/api/test/adaptive.memory.spec.ts the Foundations unit has Sums and Doubl
 From the workspace, build shared first. Run the API Jest suites matching adaptive, the disposable pnpm ci:database lab and the web test/api-flows.cjs --adaptive-only runner against a separate built web copy with WASL_TEST_WEB_PRODUCTION=1. The lab requires PostgreSQL 17 via Docker.
 
 Current limits include one approved bank per activity, one primary skill per item, teacher-authored hints, no retakes within a publication, and equal weighting of historical observations without decay. A new publication can reuse earlier questions. Listing aggregates school-scoped records in memory, so large cohorts need pagination and query optimization. There is no key rotation workflow or offline answering.
+
+See [Spaced review](spaced-review.md) for short daily reviews of previously learned skills.

@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -295,6 +295,33 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     for (const [path, token] of [[studentSkills, studentToken], [childSkills, parentToken]]) {
       assert.deepEqual(skillScores(await api('get', path, token, 200)), { [base.id]: 100, [next.id]: 25 });
     }
+    // Spaced review uses released skill evidence and persists independently of official marks.
+    const freshReview = await learning.createQuestion(a.teacher, a.bank.id, {type: 'MULTIPLE_CHOICE', text: 'Fresh spaced review question', points: 1,
+      options: [{text: 'Correct', isCorrect: true}, {text: 'Incorrect', isCorrect: false}]});
+    await api('post', '/adaptive', teacherToken, 201, {sectionSubjectId: a.assignment.id, unitId: a.lesson.unitId, bankId: a.bank.id,
+      targetIds: [base.id], mode: 'PRACTICE', limit: 1, items: [{id: freshReview.id, skillId: base.id, difficulty: 1}]});
+    const due = await api('get', '/review', studentToken, 200);
+    assert.equal(due.classes[0].students[0].skills.length, 1);
+    const spacedPath = '/review/' + a.assignment.id;
+    const reviewStart = () => api('post', spacedPath + '/start', studentToken, 200, {});
+    const [reviewOne, reviewRetry] = await Promise.all([reviewStart(), reviewStart()]);
+    assert.deepEqual(reviewOne, reviewRetry);
+    assert.ok(reviewOne.current);
+    assert.equal(reviewOne.current.options[0].isCorrect, undefined);
+    const reviewAnswer = () => api('post', spacedPath + '/answer', studentToken, 200, {
+      questionId: reviewOne.current.id, optionId: reviewOne.current.options.find(o => o.text === 'Correct').id, day: reviewOne.day,
+    });
+    const [reviewDone, reviewDuplicate] = await Promise.all([reviewAnswer(), reviewAnswer()]);
+    assert.deepEqual(reviewDone, reviewDuplicate);
+    assert.equal(reviewDone.skills[0].interval, 1);
+    assert.equal(reviewDone.skills[0].streak, 1);
+    assert.deepEqual(skillScores(await api('get', studentSkills, studentToken, 200)), { [base.id]: 100, [next.id]: 25 });
+    const reviewChild = await api('get', '/review/children/' + a.student.sub + '?schoolId=' + a.school.id, parentToken, 200);
+    assert.equal(reviewChild.classes[0].students[0].current, undefined);
+    assert.equal(reviewChild.classes[0].students[0].last, undefined);
+    for (const who of [a.peer, b.student, a.outsider]) await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.spacedReviewState.findMany(), []));
+    await as(tenant, a.teacher, 'content-write', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
+    await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
     const map = await skills.mySkillMap(a.student);
     const scores = Object.fromEntries(map.subjects[0].skills.map(s => [s.skill.id, s.score]));
     assert.deepEqual(scores, { [base.id]: 100, [next.id]: 25 });

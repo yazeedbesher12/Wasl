@@ -918,3 +918,15 @@ model MisconceptionReview {
   @@index([schoolId, sessionId, createdAt])
   @@map("misconception_reviews")
 }
+
+model SpacedReviewState {
+  id               String @id @db.Uuid
+  schoolId         String @map("school_id") @db.Uuid
+  sectionSubjectId String @map("section_subject_id") @db.Uuid
+  studentId        String @map("student_id") @db.Uuid
+  state            String
+
+  @@unique([sectionSubjectId, studentId])
+  @@index([schoolId, studentId])
+  @@map("spaced_review_states")
+}

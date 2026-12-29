@@ -6,6 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import type { Item, Pool, State } from './adaptive.engine';
 import { canVerify, misconceptionFindings, misconceptionFocus, misconceptionRevision, tagAttempt } from './misconception.policy';
 import { loadMisconceptionReviews, serializeAdaptiveState } from './misconception.reviews';
+import { pendingReview } from './review.engine';
 import { Snapshots } from './adaptive.snapshot';
 import { allowAssistance, assistancePaused, supportHistory, supportPlan } from './coaching.policy';
 import type { AdaptivePool, AdaptiveSession } from './entities';
@@ -45,6 +46,7 @@ export class CoachingService {
       const row = await r.support.get('adaptivePools', id);
       if (!row) throw notFound();
       await requireEnrolled(r, row.sectionSubjectId, actor.sub);
+      if (await pendingReview(r, actor.sub, row.sectionSubjectId)) throw stale();
       const session = (await r.support.list('adaptiveSessions')).find(s => s.studentId === actor.sub && s.poolId === id);
       if (!session) throw notFound();
       await allowAssistance(r, actor.sub);

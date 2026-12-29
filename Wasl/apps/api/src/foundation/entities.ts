@@ -70,5 +70,6 @@ export interface InterventionPlan { id: string; schoolId: string; alertId: strin
 /** Rows addressed by a single id, written through the generic support table API. */
 export type AiRequestKind = 'TUTOR' | 'QUESTIONS' | 'SUMMARY' | 'RUBRIC';
 export interface AiRequest { id: string; schoolId: string; userId: string; kind: AiRequestKind; inputTokens: number; outputTokens: number; createdAt: Date }
-export interface SupportMap { misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export interface ReviewState { id: string; schoolId: string; sectionSubjectId: string; studentId: string; state: string }
+export interface SupportMap { reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

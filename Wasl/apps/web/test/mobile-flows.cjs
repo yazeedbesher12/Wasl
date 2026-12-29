@@ -127,6 +127,24 @@ async function main() {
     assert((await response).ok());
     await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
   }
+  if (process.argv.includes('--review-only')) {
+    const {prepareReview} = require('./review-fixture.cjs');
+    const token = async email => (await (await fetch(api + '/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})})).json()).accessToken;
+    const send = token => async (route, body) => {const r = await fetch(api + '/' + route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer ' + token},body:JSON.stringify(body)}); return {status:r.status,body:await r.json()};};
+    await prepareReview(send(await token('teacher1@wasl.test')),send(await token('student1@wasl.test')));
+    const button = name => page.getByRole('button',{name,exact:true}).first();
+    await login('student1@wasl.test'); await button('More').click(); await button('Learning path').click();
+    await button('Start today’s review').click();
+    await page.getByText(/Recall question/).waitFor();
+    await page.reload(); await login('student1@wasl.test'); await button('More').click(); await button('Learning path').click();
+    await button('Independent answer').click();
+    await page.getByText(/Session complete/).waitFor();
+    assert(await button('Start today’s review').isDisabled());
+    await button('عربي').click(); await page.getByText('المراجعة المتباعدة',{exact:true}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('PASS native spaced review, persisted session, independent success, daily cap and Arabic');
+    return;
+  }
   if (process.argv.includes('--misconceptions-only')) {
     const {prepareMisconception} = require('./misconception-fixture.cjs');
     const button = name => page.getByRole('button', {name, exact: true}).first();

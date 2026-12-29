@@ -35,7 +35,7 @@ export function coachingCopy(ar: boolean) {
     unavailable: ar ? 'الشرح غير متاح الآن. راجع الدرس المنشور أو أعد المحاولة. حُفظ تقدمك.' : 'Explanation unavailable. Review the published lesson or try again. Your progress is saved.',
     noLesson: ar ? 'لا يوجد درس منشور مناسب حاليًا. أعد المحاولة لاحقًا.' : 'No matching published lesson yet. Try again later.',
     noFresh: ar ? 'لا يوجد سؤال جديد معتمد لهذه المهارة. اطلب من معلّمك إضافة أسئلة.' : 'No fresh approved question for this skill. Ask your teacher for more questions.',
-    locked: ar ? 'تتوقف المساعدة أثناء التشخيص أو الامتحان المفتوح.' : 'Help pauses during a diagnostic or open exam.',
+    locked: ar ? 'تتوقف المساعدة أثناء التشخيص أو الامتحان المفتوح أو سؤال التحقق أو جلسة المراجعة.' : 'Help pauses during a diagnostic, open exam, independent check or review session.',
     results: (s: SupportSummary) => ar
       ? 'محاولات غير صحيحة ' + s.misses + ' · أسئلة تحقق ' + s.checks + ' · صحيحة باستقلالية ' + s.independent + ' · صحيحة بمساعدة ' + s.assisted
       : 'Missed attempts ' + s.misses + ' · Follow-up checks ' + s.checks + ' · Correct independently ' + s.independent + ' · Correct with help ' + s.assisted,

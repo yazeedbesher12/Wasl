@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { adaptiveCopy, explain, misconceptionForm, misconceptionCopy, newSetup, setupForm, type AdaptiveHome, type SetupField } from '@wasl/shared';
 import { Button, Card, Field, Select, Txt } from '../ui';
 import { NativeMisconceptions } from './misconceptions';
+import { NativeSpacedReview } from './review';
 import { NativeCoaching } from './coaching';
 import { useConnected } from './context';
 
@@ -40,6 +41,7 @@ export function NativeAdaptive() {
     : <Field key={f.label} label={f.label} value={f.value} keyboardType={f.numeric ? 'number-pad' : 'default'}
         maxLength={f.numeric ? 2 : 300} onChangeText={v => setDraft(f.change(v))} />;
   return <>
+    <NativeSpacedReview />
     <Card>
       <Txt title>{t.title}</Txt><Txt muted>{t.info}</Txt>
       {busy && <Txt accessibilityLiveRegion="polite">{t.working}</Txt>}

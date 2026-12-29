@@ -97,10 +97,12 @@ jobs:
         run: |
           pnpm --filter @wasl/web test:integration
           pnpm --filter @wasl/web exec node test/api-flows.cjs --misconceptions-only
+          pnpm --filter @wasl/web exec node test/api-flows.cjs --review-only
       - name: Expo web export and browser workflow
         run: |
           pnpm --filter @wasl/web test:mobile
           pnpm --filter @wasl/web exec node test/mobile-flows.cjs --misconceptions-only
+          pnpm --filter @wasl/web exec node test/mobile-flows.cjs --review-only
       - name: Report dependency advisories
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm ci:audit

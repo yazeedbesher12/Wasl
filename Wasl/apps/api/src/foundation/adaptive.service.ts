@@ -13,6 +13,7 @@ import { allowAssistance } from './coaching.policy';
 import { MisconceptionService } from './misconception.service';
 import { tagAttempt } from './misconception.policy';
 import { loadMisconceptionReviews, serializeAdaptiveState } from './misconception.reviews';
+import { pendingReview } from './review.engine';
 import { Snapshots } from './adaptive.snapshot';
 
 async function subjectSkills(r: Repositories, subjectId: string): Promise<AdaptiveSkill[]> {
@@ -201,6 +202,7 @@ export class AdaptiveService {
       const row = await r.support.get('adaptivePools', id);
       if (!row) throw notFound();
       await requireEnrolled(r, row.sectionSubjectId, actor.sub);
+      if (await pendingReview(r, actor.sub, row.sectionSubjectId)) throw new ConflictException('Finish your review session before continuing this activity');
       const pool = this.snapshots.open(row);
       const session = (await r.support.list('adaptiveSessions')).find(s => s.poolId === id && s.studentId === actor.sub);
       if (!session) {

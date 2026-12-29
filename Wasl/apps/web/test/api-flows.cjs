@@ -362,6 +362,36 @@ async function main() {
     console.log('PASS notification View, explicit read/reopen/reload, localized dates and cross-user denial');
     return;
   }
+  if (process.argv.includes('--review-only')) {
+    const {prepareReview} = require('./review-fixture.cjs');
+    const send = token => async (route, body) => {const r = await fetch(upstream + '/' + route, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token}, body:JSON.stringify(body)}); return {status:r.status, body:await r.json()};};
+    const token = async email => (await (await fetch(upstream + '/auth/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})})).json()).accessToken;
+    await prepareReview(send(await token('teacher1@wasl.test')), send(await token('student1@wasl.test')));
+    const student = await signIn('student1@wasl.test', 390);
+    await student.page.goto(base + '/student/path');
+    const panel = student.page.locator('.spaced-review');
+    await panel.getByText(/Recall skill/).waitFor();
+    await panel.getByRole('button', {name:'Start today’s review',exact:true}).click();
+    await panel.getByText(/Recall question/).waitFor();
+    await student.page.reload();
+    await panel.getByRole('button',{name:'Hint (records assistance)',exact:true}).click();
+    await panel.getByText('Recall your lesson',{exact:true}).waitFor();
+    await panel.getByRole('button',{name:'Independent answer',exact:true}).click();
+    await panel.getByText(/Session complete/).waitFor();
+    await panel.getByText(/With help/).waitFor();
+    assert(await panel.getByRole('button',{name:'Start today’s review',exact:true}).isDisabled());
+    await student.page.getByRole('button',{name:'عربي',exact:true}).click();
+    await panel.getByText('المراجعة المتباعدة',{exact:true}).waitFor();
+    assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    const parent = await signIn('parent@wasl.test');
+    await parent.page.goto(base + '/parent/path?child=' + id(112) + '&school=' + id(1));
+    const summary = parent.page.locator('.spaced-review');
+    await summary.getByText(/Recall skill/).waitFor();
+    assert.equal(await summary.getByText(/Recall question/).count(),0);
+    assert.equal(await summary.getByRole('button',{name:'Start today’s review',exact:true}).count(),0);
+    console.log('PASS spaced review: learned eligibility, resume, assisted answer, daily cap, Arabic and parent summary');
+    return;
+  }
   if (process.argv.includes('--misconceptions-only')) {
     const {prepareMisconception} = require('./misconception-fixture.cjs');
     const teacher = await signIn('teacher1@wasl.test');

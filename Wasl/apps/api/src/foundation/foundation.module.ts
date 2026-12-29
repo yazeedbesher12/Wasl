@@ -6,6 +6,8 @@ import { AssessmentsController, SubmissionsController, ResultsController } from 
 import { AiModule } from '../ai/ai.module';
 import { MisconceptionService } from './misconception.service';
 import { CoachingService } from './coaching.service';
+import { ReviewController } from './review.controller';
+import { ReviewService } from './review.service';
 import { Snapshots } from './adaptive.snapshot';
 import { AdaptiveService } from './adaptive.service';
 import { AdaptiveController } from './adaptive.controller';
@@ -23,7 +25,7 @@ import { QuestionBanksController, QuestionsController, ResourcesController, Stud
 import { LearningService } from './learning.service';
 @Module({
   imports: [AiModule],
-  controllers: [AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
-  providers: [MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
+  controllers: [ReviewController, AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
+  providers: [ReviewService, MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
 })
 export class FoundationModule {}
