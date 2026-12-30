@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
+    "test": "node --test test/session-proxy.cjs test/attendance.cjs test/attendance-card.cjs test/grade-level.cjs test/submission-receipt.cjs test/pagination.cjs test/header.cjs test/notification-view.cjs",
     "test:session": "node --test test/session-proxy.cjs",
     "test:attendance": "node --test test/attendance.cjs",
     "test:attendance-card": "node --test test/attendance-card.cjs",

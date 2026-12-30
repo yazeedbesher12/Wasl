@@ -81,16 +81,17 @@ jobs:
           trap 'kill "$ai_pid" 2>/dev/null || true; wait "$ai_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 "$WASL_AI_URL/health"
           pnpm --filter @wasl/api exec node -r ts-node/register/transpile-only --test test/ai-http.integration.cjs
-      - name: Web typecheck, lint, production build and proxy tests
+      - name: Web typecheck, lint and production build
         run: |
           pnpm --filter @wasl/web typecheck
           pnpm --filter @wasl/web lint
           pnpm --filter @wasl/web build
-          pnpm --filter @wasl/web test:session
       - name: Expo typecheck
         run: pnpm --filter @wasl/mobile typecheck
       - name: Install Playwright Chromium
         run: pnpm --filter @wasl/web exec playwright install --with-deps chromium
+      - name: Web unit and component tests
+        run: pnpm --filter @wasl/web test
       - name: Production web browser workflow
         env:
           WASL_TEST_WEB_PRODUCTION: '1'

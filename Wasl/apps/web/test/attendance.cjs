@@ -5,6 +5,7 @@ require('ts-node').register({ transpileOnly: true, skipProject: true, compilerOp
 const Module = require('node:module');
 const resolve = Module._resolveFilename;
 Module._resolveFilename = function (name, ...args) {
+  if (name === '@wasl/shared/demo') name = path.join(__dirname, '../../../packages/shared/src/demo');
   return resolve.call(this, name.startsWith('@/') ? path.join(__dirname, '../src', name.slice(2)) : name, ...args);
 };
 const { requestError } = require('../src/components/school/model');

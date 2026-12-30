@@ -13,7 +13,7 @@ Run the commands from the `Wasl/` workspace. Use `corepack pnpm` in place of `pn
 | API | `pnpm --filter @wasl/api build`, `pnpm --filter @wasl/api typecheck`, `pnpm --filter @wasl/api test` | Prisma client generation, Jest unit tests, in-process Nest HTTP tests with fictional memory storage |
 | API authentication, mobile session races, parent files, throttling, uploads | Included in the full API Jest command | Uses the existing API test selection, including `native-session-race.spec.ts`, `parent-learning.memory.spec.ts`, `auth-rate-limit.spec.ts`, `files-communication.memory.spec.ts` and `object-store.spec.ts` |
 | Web | `pnpm --filter @wasl/web typecheck`, `pnpm --filter @wasl/web lint`, `pnpm --filter @wasl/web build` | ESLint scans application source, including seven existing hook warnings. Next builds the production application |
-| Web proxy | `pnpm --filter @wasl/web test:session` | Node test runner with simulated upstream and session families |
+| Web unit and component tests | `pnpm --filter @wasl/web test` | Eight Node test suites. Several render components in Playwright Chromium. No application server or database is required |
 | Mobile | `pnpm --filter @wasl/mobile typecheck` | Expo TypeScript check |
 | Browser setup | `pnpm --filter @wasl/web exec playwright install --with-deps chromium` | Browser and OS dependencies. Locally, `WASL_CHROMIUM_EXECUTABLE` can select an existing Chromium browser |
 | Production web | `WASL_TEST_WEB_PRODUCTION=1 pnpm --filter @wasl/web test:integration` | Running Next production build, fictional memory API and Chromium. Covers roles, school switching, file transfer, session behavior, and isolated web process restart |
@@ -23,6 +23,17 @@ Run the commands from the `Wasl/` workspace. Use `corepack pnpm` in place of `pn
 | Whitespace | `git diff --check` and a comparison against the event base or the last commit | Runs at repository root |
 
 Browser harnesses allocate temporary ports, object storage, and generated credentials. The Expo export is tested in Chromium. An iOS or Android build and device behavior require separate verification.
+
+For local web tests on a clean install, build Shared and install Chromium first:
+
+```text
+pnpm install --frozen-lockfile
+pnpm --filter @wasl/shared build
+pnpm --filter @wasl/web exec playwright install chromium
+pnpm --filter @wasl/web test
+```
+
+From `Wasl/`, the root `pnpm test` also selects the web suite through Turbo alongside the API suite. For that combined run, generate the Prisma client with `pnpm --filter @wasl/api build` first. Add new web unit and component suites to the explicit list in `apps/web/package.json`. The list keeps local demo and browser integration scripts outside the unit run.
 
 ### Disposable PostgreSQL
 
