@@ -17,6 +17,7 @@ export function memorySupport(s: MemoryState, schoolId: string | null): SupportR
       ? +((r as unknown as Record<string, Date>)[k]) === +((row as unknown as Record<string, Date>)[k])
       : (r as unknown as Record<string, unknown>)[k] === (row as unknown as Record<string, unknown>)[k]));
     const keys: Partial<Record<SupportKind, string[]>> = {
+      experimentAttempts: ['experimentId', 'studentId'],
       offlinePacks: ['lessonId', 'poolId', 'studentId'],
       videoAttempts: ['videoId', 'studentId'],
       groupAssignments: ['sectionSubjectId', 'skillId', 'lessonId', 'studentId'],

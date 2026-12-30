@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['offline_packs', 'reading_passages', 'reading_attempts', 'video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['lesson_experiments', 'experiment_attempts', 'offline_packs', 'reading_passages', 'reading_attempts', 'video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -322,6 +322,20 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     for (const who of [a.peer, b.student, a.outsider]) await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.spacedReviewState.findMany(), []));
     await as(tenant, a.teacher, 'content-write', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
     await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
+    const experimentPath = '/lessons/' + a.lesson.id + '/experiment';
+    const { id: experimentId } = await api('post', experimentPath, teacherToken, 201, { kind: 'line', instruction: 'Compare slopes' });
+    const experimentAttempt = { experimentId, prediction: 8, explanation: 'Changing the slope changes the rise.',
+      observations: [{ input: 4, factor: 2 }, { input: 4, factor: 3 }] };
+    const saveExperiment = () => api('post', experimentPath + '/attempts', studentToken, 201, experimentAttempt);
+    const [experimentResult, repeatedExperiment] = await Promise.all([saveExperiment(), saveExperiment()]);
+    assert.equal(experimentResult.reference, 9);
+    assert.deepEqual(experimentResult.values, [9, 13]);
+    assert.deepEqual(repeatedExperiment, experimentResult);
+    assert.deepEqual((await api('get', experimentPath, teacherToken, 200)).learners[0].result, experimentResult);
+    for (const who of [a.peer, b.student, a.outsider, a.parent]) {
+      await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.experimentAttempt.findMany(), []));
+    }
+
     const readingPath = '/lessons/' + a.lesson.id + '/reading-coach';
     const reading = await api('post', readingPath, teacherToken, 201, { text: 'The small bird sings.' });
     const readingView = await api('get', readingPath, studentToken, 200);

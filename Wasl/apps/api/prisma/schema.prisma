@@ -1013,3 +1013,32 @@ model OfflinePack {
   @@index([schoolId, studentId])
   @@map("offline_packs")
 }
+
+model LessonExperiment {
+  id               String   @id @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  lessonId         String   @map("lesson_id") @db.Uuid
+  kind             String
+  instruction      String
+  createdAt        DateTime @map("created_at")
+  createdBy        String   @map("created_by") @db.Uuid
+
+  @@unique([schoolId, sectionSubjectId, id])
+  @@index([schoolId, lessonId, createdAt])
+  @@map("lesson_experiments")
+}
+
+model ExperimentAttempt {
+  id               String @id @db.Uuid
+  schoolId         String @map("school_id") @db.Uuid
+  sectionSubjectId String @map("section_subject_id") @db.Uuid
+  experimentId          String @map("experiment_id") @db.Uuid
+  studentId        String @map("student_id") @db.Uuid
+  result           String
+
+  @@unique([experimentId, studentId])
+
+  @@index([schoolId, studentId])
+  @@map("experiment_attempts")
+}

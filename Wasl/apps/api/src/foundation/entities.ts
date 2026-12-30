@@ -89,5 +89,12 @@ export interface ReadingAttemptRow {
 export interface OfflinePackRow {
   id: string; schoolId: string; sectionSubjectId: string; lessonId: string; poolId: string; studentId: string; state: string;
 }
-export interface SupportMap { offlinePacks: OfflinePackRow; readingPassages: ReadingPassageRow; readingAttempts: ReadingAttemptRow; videoPublications: VideoPublication; videoAttempts: VideoAttemptRow; groupAssignments: SupportGroupAssignmentRow; reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export interface LessonExperiment {
+  id: string; schoolId: string; sectionSubjectId: string; lessonId: string; kind: import('@wasl/shared').ExperimentKind;
+  instruction: string; createdAt: Date; createdBy: string;
+}
+export interface ExperimentAttempt {
+  id: string; schoolId: string; sectionSubjectId: string; experimentId: string; studentId: string; result: string;
+}
+export interface SupportMap { experiments: LessonExperiment; experimentAttempts: ExperimentAttempt; offlinePacks: OfflinePackRow; readingPassages: ReadingPassageRow; readingAttempts: ReadingAttemptRow; videoPublications: VideoPublication; videoAttempts: VideoAttemptRow; groupAssignments: SupportGroupAssignmentRow; reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

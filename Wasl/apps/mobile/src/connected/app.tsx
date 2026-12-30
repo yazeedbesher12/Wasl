@@ -1,3 +1,4 @@
+import { NativeLessonExperiment } from './experiment';
 import { NativeOfflineDownload, NativeOfflineShelf } from './offline-packs';
 import { NativeReadingCoach } from './reading-coach';
 import { useEffect, useRef, useState } from 'react';
@@ -318,6 +319,7 @@ function Content() {
           </Txt>
         ))}
         {typeof record.body === 'string' && <Txt>{record.body}</Txt>}
+        {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeLessonExperiment key={'experiment:' + record.id} lessonId={record.id} />}
         {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeReadingCoach key={'reading:' + record.id} lessonId={record.id} />}
         {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeInteractiveVideo key={record.id} lessonId={record.id} />}
         {key === 'lessons' && role === 'STUDENT' && <NativeOfflineDownload key={'offline:' + record.id} lessonId={record.id} />}
