@@ -16,7 +16,7 @@ export const SUPPORT_MUTABLE: { [K in SupportKind]: readonly (keyof SupportMap[K
   items: ['doneAt'],
   alerts: ['status', 'metric', 'resolvedAt'],
   interventions: ['goal', 'actions', 'followUpOn', 'status', 'updatedAt'],
-  videoPublications: [], videoAttempts: ['state'], groupAssignments: [], reviewStates: ['state'], misconceptionReviews: [], adaptivePools: [], adaptiveSessions: ['state'],
+  readingPassages: [], readingAttempts: [], videoPublications: [], videoAttempts: ['state'], groupAssignments: [], reviewStates: ['state'], misconceptionReviews: [], adaptivePools: [], adaptiveSessions: ['state'],
   aiRequests: [],
 };
 
@@ -28,7 +28,7 @@ export function mutablePatch<K extends SupportKind>(kind: K, row: SupportMap[K])
 
 export const emptySupportTables = (): { [K in SupportKind]: SupportMap[K][] } => ({
   timetable: [], discussions: [], posts: [], devices: [], attendance: [], progress: [], skills: [], evidence: [],
-  videoPublications: [], videoAttempts: [], groupAssignments: [], reviewStates: [], misconceptionReviews: [], rules: [], plans: [], items: [], alerts: [], interventions: [], aiRequests: [], adaptivePools: [], adaptiveSessions: [],
+  readingPassages: [], readingAttempts: [], videoPublications: [], videoAttempts: [], groupAssignments: [], reviewStates: [], misconceptionReviews: [], rules: [], plans: [], items: [], alerts: [], interventions: [], aiRequests: [], adaptivePools: [], adaptiveSessions: [],
 });
 
 /** Local calendar day in the school time zone (Asia/Hebron), as YYYY-MM-DD. */

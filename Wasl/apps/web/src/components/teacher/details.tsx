@@ -1,6 +1,7 @@
 
 'use client';
 
+import { ReadingCoach } from '../support/reading-coach';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
@@ -71,6 +72,7 @@ export function ContentDetails({area,id,back}:{area:Area;id:string;back:string})
           </div>
         </Surface>
         {area === 'lessons' && <Surface><div className="ds-surface-body adaptive-box">
+          <ReadingCoach key={'reading:' + id} lessonId={id} ar={locale === 'ar'} teacher readOnly={archived} />
           <InteractiveVideo key={id} lessonId={id} ar={locale === 'ar'} teacher readOnly={archived} />
         </div></Surface>}
         <ContentRelations area={area} row={record} origin={destination(area,id,back)} archived={archived} ownerId={user!.id} />

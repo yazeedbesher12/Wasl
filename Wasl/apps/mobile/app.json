@@ -24,7 +24,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      ["expo-notifications", { "color": "#2F6FED" }]
+      ["expo-notifications", { "color": "#2F6FED" }],
+      ["expo-speech-recognition", { "microphonePermission": "Allow Wasl to hear your English reading practice.", "speechRecognitionPermission": "Allow Wasl to recognize your English reading practice." }]
     ]
   }
 }

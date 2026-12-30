@@ -972,3 +972,30 @@ model VideoAttempt {
   @@index([schoolId, studentId])
   @@map("video_attempts")
 }
+
+model ReadingPassage {
+  id               String   @id @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sectionSubjectId String   @map("section_subject_id") @db.Uuid
+  lessonId         String   @map("lesson_id") @db.Uuid
+  text             String
+  createdAt        DateTime @map("created_at")
+  createdBy        String   @map("created_by") @db.Uuid
+
+  @@unique([schoolId, sectionSubjectId, id])
+  @@index([schoolId, lessonId, createdAt])
+  @@map("reading_passages")
+}
+
+model ReadingAttempt {
+  id               String @id @db.Uuid
+  schoolId         String @map("school_id") @db.Uuid
+  sectionSubjectId String @map("section_subject_id") @db.Uuid
+  passageId          String @map("passage_id") @db.Uuid
+  studentId        String @map("student_id") @db.Uuid
+  report           String
+  createdAt        DateTime @map("created_at")
+
+  @@index([schoolId, studentId])
+  @@map("reading_attempts")
+}

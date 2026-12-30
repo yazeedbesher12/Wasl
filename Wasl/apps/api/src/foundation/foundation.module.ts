@@ -10,6 +10,7 @@ import { MisconceptionService } from './misconception.service';
 import { CoachingService } from './coaching.service';
 import { ReviewController } from './review.controller';
 import { ReviewService } from './review.service';
+import { ReadingCoachController, ReadingCoachService } from './reading-coach';
 import { VideoController } from './interactive-video.controller';
 import { VideoService } from './interactive-video.service';
 import { Snapshots } from './adaptive.snapshot';
@@ -29,7 +30,7 @@ import { QuestionBanksController, QuestionsController, ResourcesController, Stud
 import { LearningService } from './learning.service';
 @Module({
   imports: [AiModule],
-  controllers: [VideoController, SupportGroupsController, ReviewController, AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
-  providers: [VideoService, SupportGroupsService, ReviewService, MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
+  controllers: [ReadingCoachController, VideoController, SupportGroupsController, ReviewController, AdaptiveController, ...foundationControllers, UnitsController, LessonsController, ResourcesController, QuestionBanksController, QuestionsController, StudentQuestionsController, AssessmentsController, SubmissionsController, ResultsController, AnnouncementsController, NotificationsController, ParentLearningController, ...supportControllers],
+  providers: [ReadingCoachService, VideoService, SupportGroupsService, ReviewService, MisconceptionService, Snapshots, CoachingService, AdaptiveService, FoundationService, ContentService, LearningService, AssessmentService, CommunicationService, ParentLearningService, SupportContext, PushSender, { provide: APP_INTERCEPTOR, useClass: PushInterceptor }, ...supportProviders],
 })
 export class FoundationModule {}

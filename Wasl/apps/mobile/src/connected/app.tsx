@@ -1,3 +1,4 @@
+import { NativeReadingCoach } from './reading-coach';
 import { useEffect, useRef, useState } from 'react';
 import { onNotificationTap, registerPush, unregisterPush } from './push';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
@@ -309,6 +310,7 @@ function Content() {
           </Txt>
         ))}
         {typeof record.body === 'string' && <Txt>{record.body}</Txt>}
+        {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeReadingCoach key={'reading:' + record.id} lessonId={record.id} />}
         {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeInteractiveVideo key={record.id} lessonId={record.id} />}
         {key === 'lessons' && role === 'STUDENT' && <NativeLessonProgress lessonId={record.id} />}
         {record.type === 'FILE' && typeof record.storageKey === 'string' && (

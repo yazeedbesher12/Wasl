@@ -80,5 +80,11 @@ export interface VideoPublication {
 export interface VideoAttemptRow {
   id: string; schoolId: string; sectionSubjectId: string; videoId: string; studentId: string; state: string;
 }
-export interface SupportMap { videoPublications: VideoPublication; videoAttempts: VideoAttemptRow; groupAssignments: SupportGroupAssignmentRow; reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
+export interface ReadingPassageRow {
+  id: string; schoolId: string; sectionSubjectId: string; lessonId: string; text: string; createdBy: string; createdAt: Date;
+}
+export interface ReadingAttemptRow {
+  id: string; schoolId: string; sectionSubjectId: string; passageId: string; studentId: string; report: string; createdAt: Date;
+}
+export interface SupportMap { readingPassages: ReadingPassageRow; readingAttempts: ReadingAttemptRow; videoPublications: VideoPublication; videoAttempts: VideoAttemptRow; groupAssignments: SupportGroupAssignmentRow; reviewStates: ReviewState; misconceptionReviews: MisconceptionReviewRow; adaptivePools: AdaptivePool; adaptiveSessions: AdaptiveSession; aiRequests: AiRequest; timetable: TimetableSlot; discussions: Discussion; posts: DiscussionPost; devices: Device; attendance: AttendanceRecord; progress: LessonViewProgress; skills: Skill; evidence: SkillEvidence; rules: PathRule; plans: CatchUpPlan; items: CatchUpItem; alerts: SupportAlert; interventions: InterventionPlan }
 export type SupportKind = keyof SupportMap;

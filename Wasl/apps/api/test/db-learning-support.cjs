@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['reading_passages', 'reading_attempts', 'video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -322,6 +322,24 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     for (const who of [a.peer, b.student, a.outsider]) await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.spacedReviewState.findMany(), []));
     await as(tenant, a.teacher, 'content-write', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
     await as(tenant, a.parent, 'metadata', async tx => assert.equal((await tx.spacedReviewState.updateMany({data: {state: '{}'}})).count, 0));
+    const readingPath = '/lessons/' + a.lesson.id + '/reading-coach';
+    const reading = await api('post', readingPath, teacherToken, 201, { text: 'The small bird sings.' });
+    const readingView = await api('get', readingPath, studentToken, 200);
+    const attempted = await api('post', readingPath + '/attempts', studentToken, 201, {
+      passageId: reading.id, attemptId: readingView.attemptId, transcript: 'The bird sings',
+    });
+    assert.equal(attempted.matched, 3);
+    assert.deepEqual(attempted.words, [{ word: 'small' }]);
+    const readingRetry = await api('get', readingPath, studentToken, 200);
+    await api('post', readingPath + '/attempts', studentToken, 201, {
+      passageId: reading.id, attemptId: readingRetry.attemptId, transcript: reading.text,
+    });
+    assert.equal((await api('get', readingPath, studentToken, 200)).attempts.length, 2);
+    assert.equal((await api('get', readingPath, teacherToken, 200)).learners[0].attempt.matched, 4);
+    for (const who of [a.peer, b.student, a.outsider, a.parent]) {
+      await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.readingAttempt.findMany(), []));
+    }
+
     const videoPath = '/lessons/' + a.lesson.id + '/video';
     const videoQuestion = { prompt: 'What did you notice?', options: ['A', 'B'], correct: 0 };
     const videoSetup = { url: 'https://example.test/lesson.mp4', checkpoints: [{ second: 5,
