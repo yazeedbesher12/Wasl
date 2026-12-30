@@ -999,3 +999,17 @@ model ReadingAttempt {
   @@index([schoolId, studentId])
   @@map("reading_attempts")
 }
+
+model OfflinePack {
+  id               String @id @db.Uuid
+  schoolId         String @map("school_id") @db.Uuid
+  sectionSubjectId String @map("section_subject_id") @db.Uuid
+  lessonId         String @map("lesson_id") @db.Uuid
+  poolId           String @map("pool_id") @db.Uuid
+  studentId        String @map("student_id") @db.Uuid
+  state            String
+
+  @@unique([lessonId, poolId, studentId])
+  @@index([schoolId, studentId])
+  @@map("offline_packs")
+}

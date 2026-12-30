@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, WaslClient, localeDirection, preferredLocale, type Locale, type MeDto, type Role } from '@wasl/shared';
+import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, OFFLINE_OWNER_KEY, offlineOwner, WaslClient, localeDirection, preferredLocale, type Locale, type MeDto, type Role } from '@wasl/shared';
 import { text } from '@wasl/shared/demo';
 
 export const client = new WaslClient('/api/wasl');
@@ -16,6 +16,15 @@ export const home = (role?: string) =>
         : role === 'STUDENT'
           ? '/student/dashboard'
           : '/parent/children';
+function setOfflineOwner(user: MeDto | null, locale?: Locale) {
+  try {
+    const stored = preferredLocale(localStorage.getItem(LOCALE_STORAGE_KEY));
+    const active = offlineOwner(user, locale ?? stored ?? preferredLocale(user?.preferredLanguage) ?? DEFAULT_LOCALE);
+    if (active) localStorage.setItem(OFFLINE_OWNER_KEY, JSON.stringify(active));
+    else localStorage.removeItem(OFFLINE_OWNER_KEY);
+  } catch {}
+}
+
 function useSessionState() {
   const [user, setUser] = useState<MeDto | null>(null);
   const [ready, setReady] = useState(false);
@@ -34,12 +43,13 @@ function useSessionState() {
       const me = await client.me();
       if (current === generation.current) {
         setUser(me);
+        setOfflineOwner(me);
         setError('');
       }
       return me;
     } catch (e) {
       if (current === generation.current) {
-        if ((e as { status?: number }).status === 401) setUser(null);
+        if ((e as { status?: number }).status === 401) { setUser(null); setOfflineOwner(null); }
         else setError('serviceUnavailable');
       }
       return null;
@@ -68,6 +78,7 @@ function useSessionState() {
     c.onmessage = () => {
       generation.current++;
       setUser(null);
+      setOfflineOwner(null);
       setReady(false);
       void refresh();
     };
@@ -84,6 +95,7 @@ function useSessionState() {
     setBrowserLocale(next);
     try {
       localStorage.setItem(LOCALE_STORAGE_KEY, next);
+      if (user) setOfflineOwner(user, next);
     } catch {}
   };
   const login = async (email: string, password: string) => {
@@ -95,6 +107,7 @@ function useSessionState() {
       await client.login(email, password);
       const me = await client.me();
       setUser(me);
+      setOfflineOwner(me);
       broadcast();
       router.replace(home(me.activeRole));
     } catch (e) {
@@ -112,6 +125,7 @@ function useSessionState() {
     setBusy(true);
     setError('');
     setUser(null);
+    setOfflineOwner(null);
     try {
       const r = await fetch('/api/wasl/auth/logout', {
         method: 'POST',
@@ -139,6 +153,7 @@ function useSessionState() {
       await client.switchSchool(schoolId, role);
       const me = await client.me();
       setUser(me);
+      setOfflineOwner(me);
       broadcast();
       router.replace(destination ?? home(me.activeRole));
     } catch {

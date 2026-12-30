@@ -57,6 +57,7 @@ export * from './support';
 export * from './support-groups';
 export * from './interactive-video';
 export * from './reading-coach';
+export * from './offline-packs';
 export * from './localization';
 export * from './ai';
 export * from './adaptive';

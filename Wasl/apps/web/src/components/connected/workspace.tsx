@@ -1,4 +1,5 @@
 'use client';
+import { OfflineDownload } from '../support/offline-download';
 import { ReadingCoach } from '../support/reading-coach';
 import { InteractiveVideo } from '../support/interactive-video';
 import Link from 'next/link';
@@ -688,6 +689,7 @@ function ConnectedScreen({ role, path }: { role: string; path: string[] }) {
           {typeof record.body === 'string' && <p className="long-content">{record.body}</p>}
           {key === 'lessons' && id && role === 'student' && <ReadingCoach key={'reading:' + id} lessonId={id} ar={ar} />}
           {key === 'lessons' && id && role === 'student' && <InteractiveVideo key={id} lessonId={id} ar={ar} />}
+          {key === 'lessons' && role === 'student' && id && <OfflineDownload key={'offline:' + id} lessonId={id} />}
           {key === 'lessons' && role === 'student' && id && <LessonProgress lessonId={id} />}
           {record.type === 'FILE' && typeof record.storageKey === 'string' && (
             <button

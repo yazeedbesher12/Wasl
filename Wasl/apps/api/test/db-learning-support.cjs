@@ -27,7 +27,7 @@ const roles = { tenant: 'wasl_tenant', auth: 'wasl_auth', platform: 'wasl_platfo
 const denied = e => e.meta?.code === '42501' || e.code === 'P2010' && e.meta?.code === '42501' || /row-level security|permission denied/i.test(String(e.message));
 const notFound = e => e.getStatus?.() === 404;
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const TABLES = ['reading_passages', 'reading_attempts', 'video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
+const TABLES = ['offline_packs', 'reading_passages', 'reading_attempts', 'video_publications', 'video_attempts', 'support_group_assignments', 'spaced_review_states', 'misconception_reviews', 'adaptive_pools', 'adaptive_sessions', 'timetable_slots', 'discussions', 'discussion_posts', 'devices', 'attendance_records', 'lesson_view_progress', 'skills', 'skill_prerequisites',
   'question_skills', 'skill_evidence', 'path_rules', 'catch_up_plans', 'catch_up_items', 'support_alerts', 'intervention_plans'];
 
 test('learning-support tables enforce verified relationships in PostgreSQL', async t => {
@@ -406,6 +406,24 @@ test('learning-support tables enforce verified relationships in PostgreSQL', asy
     assert.ok(ticked.items[0].doneAt);
     await assert.rejects(catchUp.markItem(a.peer, plan.id, plan.items[0].id, true), notFound);
     assert.equal((await catchUp.child(a.parent, a.student.sub)).length, 1);
+
+    const offlinePath = '/lessons/' + a.lesson.id + '/offline-pack';
+    assert.equal((await api('get', offlinePath, studentToken, 200)).available, true);
+    const loadPack = () => api('post', offlinePath, studentToken, 201, {});
+    const [offline, duplicatePack] = await Promise.all([loadPack(), loadPack()]);
+    assert.equal(offline.id, duplicatePack.id);
+    const offlineItem = offline.items[0];
+    assert.equal(offlineItem.key, undefined);
+    const syncPath = '/offline-packs/' + offline.id + '/sync';
+    const selectionOffline = { questionId: offlineItem.id, optionId: offlineItem.options[0].id, helped: false };
+    const progressOffline = await api('post', syncPath, studentToken, 201, { read: true, answers: [selectionOffline] });
+    assert.equal(progressOffline.answered, 1);
+    assert.deepEqual(await api('post', syncPath, studentToken, 201, { read: false, answers: [selectionOffline] }), progressOffline);
+    await api('post', syncPath, (await login(a.peer.email)).accessToken, 404, { read: true, answers: [] });
+    for (const who of [a.peer, b.student, a.teacher, a.parent]) {
+      await as(tenant, who, 'metadata', async tx => assert.deepEqual(await tx.offlinePack.findMany(), []));
+    }
+
 
     const scan = await api('post', '/support-alerts/scan', teacherToken, 200, { sectionSubjectId: a.assignment.id });
     const absence = scan.alerts.find(v => v.kind === 'REPEATED_ABSENCE');

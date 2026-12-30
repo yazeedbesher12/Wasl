@@ -1,10 +1,11 @@
+import { NativeOfflineDownload, NativeOfflineShelf } from './offline-packs';
 import { NativeReadingCoach } from './reading-coach';
 import { useEffect, useRef, useState } from 'react';
 import { onNotificationTap, registerPush, unregisterPush } from './push';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import type { MeDto } from '@wasl/shared';
+import { offlineCopy, offlineOwner, type MeDto } from '@wasl/shared';
 import {
   academics,
   catalog,
@@ -163,11 +164,13 @@ function Shell() {
           ) : user ? (
             <ScreenTransition>
               <Txt title accessibilityRole="header">
-                {word(route.page, ar)}
+                {route.page === 'offline' ? offlineCopy(ar).title : word(route.page, ar)}
                 {n.child ? ' · ' + n.child.student.fullName : ''}
               </Txt>
               <Content />
             </ScreenTransition>
+          ) : n.offlineSession ? (
+            <NativeOfflineShelf owner={n.offlineSession} />
           ) : (
             <Login />
           )}
@@ -220,6 +223,10 @@ function Content() {
   const n = useConnected();
   const { ar, role, route, key, record, api } = n;
   const config = catalog[key];
+  if (route.page === 'offline' && role === 'STUDENT') {
+    const owner = offlineOwner(n.user, ar ? 'ar' : 'en');
+    return owner && <NativeOfflineShelf owner={owner} />;
+  }
   if (n.loading)
     return (
       <Txt accessibilityLiveRegion="polite">{ar ? 'تحميل البيانات...' : 'Loading data...'}</Txt>
@@ -237,6 +244,7 @@ function Content() {
           />
         )}
         {role === 'TEACHER' && route.page === 'more' && <NativeAdaptive />}
+        {role === 'STUDENT' && route.page === 'more' && <Button secondary onPress={() => void n.go({ page: 'offline' })}>{offlineCopy(ar).open}</Button>}
         <NativeQuickActions
           rows={roleNav[role!]
             .filter((p) => p !== route.page)
@@ -312,6 +320,7 @@ function Content() {
         {typeof record.body === 'string' && <Txt>{record.body}</Txt>}
         {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeReadingCoach key={'reading:' + record.id} lessonId={record.id} />}
         {key === 'lessons' && (role === 'STUDENT' || role === 'TEACHER') && <NativeInteractiveVideo key={record.id} lessonId={record.id} />}
+        {key === 'lessons' && role === 'STUDENT' && <NativeOfflineDownload key={'offline:' + record.id} lessonId={record.id} />}
         {key === 'lessons' && role === 'STUDENT' && <NativeLessonProgress lessonId={record.id} />}
         {record.type === 'FILE' && typeof record.storageKey === 'string' && (
           <Button

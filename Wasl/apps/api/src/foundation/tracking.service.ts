@@ -4,7 +4,7 @@ import { ATTENDANCE_STATUSES } from '@wasl/shared';
 import type { AttendanceDto, AttendanceSheetDto, AttendanceStatus, AttendanceSummaryDto, ClassProgressDto, LessonProgressDto, PersonRef } from '@wasl/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { activeStudents } from './communication.policy';
-import type { AttendanceRecord, LessonViewProgress } from './entities';
+import type { AttendanceRecord, Lesson, LessonViewProgress } from './entities';
 import type { Repositories } from './repositories';
 import { SupportContext, classRefs, dateOnly, isoDay, notFound, people, staffClass, visibleClasses } from './support.context';
 import type { AttendanceSaveDto } from './support.dto';
@@ -18,6 +18,16 @@ export async function classLessons(r: Repositories, assignmentId: string) {
   const units = (await r.content.listUnits()).filter(u => u.sectionSubjectId === assignmentId).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   const lessons = await r.content.listLessons();
   return units.flatMap(u => lessons.filter(l => l.unitId === u.id && l.status === 'PUBLISHED').sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)));
+}
+
+export async function saveLessonProgress(r: Repositories, actor: AuthUser, lesson: Lesson, progress: number) {
+  const now = new Date();
+  const old = (await r.support.list('progress')).find(row => row.lessonId === lesson.id && row.studentId === actor.sub);
+  const value = Math.max(old?.progress ?? 0, progress);
+  const completedAt = old?.completedAt ?? (value === 100 ? now : null);
+  if (old) return progressDto(await r.support.update('progress', { ...old, progress: value, completedAt, lastViewedAt: now }));
+  return progressDto(await r.support.create('progress', { id: randomUUID(), schoolId: lesson.schoolId, lessonId: lesson.id,
+    studentId: actor.sub, progress: value, completedAt, lastViewedAt: now }));
 }
 
 @Injectable()
@@ -81,13 +91,7 @@ export class TrackingService {
       const unit = lesson && await r.content.getUnit(lesson.unitId);
       if (!lesson || !unit || lesson.status !== 'PUBLISHED' || !(await visibleClasses(r, actor)).some(a => a.id === unit.sectionSubjectId)) throw notFound();
       if (!(await activeStudents(r, unit.sectionSubjectId)).includes(actor.sub)) throw notFound();
-      const now = new Date();
-      const old = (await r.support.list('progress')).find(p => p.lessonId === lessonId && p.studentId === actor.sub);
-      // Progress never goes backwards: reopening a finished lesson keeps it finished.
-      const value = Math.max(old?.progress ?? 0, progress);
-      const completedAt = old?.completedAt ?? (value === 100 ? now : null);
-      if (old) return progressDto(await r.support.update('progress', { ...old, progress: value, completedAt, lastViewedAt: now }));
-      return progressDto(await r.support.create('progress', { id: randomUUID(), schoolId: actor.schoolId!, lessonId, studentId: actor.sub, progress: value, completedAt, lastViewedAt: now }));
+      return saveLessonProgress(r, actor, lesson, progress);
     });
   }
   myProgress(actor: AuthUser) {

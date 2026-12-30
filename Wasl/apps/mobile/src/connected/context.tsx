@@ -1,3 +1,5 @@
+import { rememberOfflineOwner, savedOfflineOwner } from './offline-storage';
+import type { OfflineOwner } from '@wasl/shared';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Alert, BackHandler, Platform } from 'react-native';
@@ -59,6 +61,7 @@ const classes = (rows: ClassDto[], ar: boolean): Row[] =>
 function useStateValue() {
   const [user, setUser] = useState<MeDto | null>(null);
   const [ready, setReady] = useState(false);
+  const [offlineSession, setOfflineSession] = useState<OfflineOwner | null>(null);
   const [deviceLocale, setDeviceLocale] = useState<Locale>();
   const locale = deviceLocale ?? preferredLocale(user?.preferredLanguage) ?? DEFAULT_LOCALE;
   const [busy, setBusy] = useState(false);
@@ -84,6 +87,8 @@ function useStateValue() {
       process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1',
       tokenVault,
       () => {
+        void rememberOfflineOwner(null, DEFAULT_LOCALE);
+        setOfflineSession(null);
         setUser(null);
         setChild(undefined);
         setFamily([]);
@@ -113,15 +118,28 @@ function useStateValue() {
     const epoch = api.epoch;
     setError('');
     setReady(false);
+    setOfflineSession(null);
+    let restored = false;
     try {
-      if (await api.restore()) {
+      restored = await api.restore();
+      if (restored) {
         const me = await api.call<MeDto>('me', 'GET', undefined, epoch);
+        api.assertCurrent(epoch);
+        await rememberOfflineOwner(me, deviceLocale ?? preferredLocale(me.preferredLanguage) ?? DEFAULT_LOCALE);
         api.assertCurrent(epoch);
         setUser(me);
         setStack([{ page: me.activeRole === 'PARENT' ? 'children' : 'dashboard' }]);
+      } else {
+        await rememberOfflineOwner(null, locale);
       }
     } catch (e) {
-      if (epoch === api.epoch) setError(describe(e));
+      if (epoch === api.epoch) {
+        if (restored && e instanceof TypeError) {
+          const saved = await savedOfflineOwner();
+          if (epoch === api.epoch) setOfflineSession(saved);
+        }
+        if (epoch === api.epoch) setError(describe(e));
+      }
     } finally {
       setReady(true);
     }
@@ -210,6 +228,9 @@ function useStateValue() {
     try {
       const me = await signingIn;
       api.assertCurrent(epoch);
+      await rememberOfflineOwner(me, deviceLocale ?? preferredLocale(me.preferredLanguage) ?? DEFAULT_LOCALE);
+      api.assertCurrent(epoch);
+      setOfflineSession(null);
       setUser(me);
       setStack([{ page: me.activeRole === 'PARENT' ? 'children' : 'dashboard' }]);
       setChild(undefined);
@@ -234,6 +255,9 @@ function useStateValue() {
     try {
       const me = await api.switchContext(schoolId, role);
       api.assertCurrent(origin + 1);
+      await rememberOfflineOwner(me, locale);
+      api.assertCurrent(origin + 1);
+      setOfflineSession(null);
       setUser(me);
       setChild(selectedChild);
       setFamily([]);
@@ -244,6 +268,7 @@ function useStateValue() {
     } catch (e) {
       if (!(e instanceof SessionChangedError) && (api.epoch === origin || api.epoch === origin + 1)) {
         if (api.epoch !== origin) {
+          await rememberOfflineOwner(null, locale);
           setUser(null);
           setChild(undefined);
           setFamily([]);
@@ -261,6 +286,8 @@ function useStateValue() {
     setBusy(true);
     const signingOut = api.logout();
     const epoch = api.epoch;
+    void rememberOfflineOwner(null, locale);
+    setOfflineSession(null);
     setUser(null);
     setChild(undefined);
     setFamily([]);
@@ -297,6 +324,12 @@ function useStateValue() {
   const [loadedScope, setLoadedScope] = useState('');
   useEffect(() => {
     if (!user) return;
+    if (route.page === 'offline' && role === 'STUDENT') {
+      setLoading(false);
+      setLoadedScope(scope);
+      setError('');
+      return;
+    }
     let active = true;
     const epoch = api.epoch;
     setLoading(true);
@@ -472,6 +505,7 @@ function useStateValue() {
   return {
     api,
     user,
+    offlineSession,
     ready,
     locale,
     ar,
